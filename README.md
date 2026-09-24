@@ -1,4 +1,49 @@
-# Roomly
+# Innigo
+
+## Anmeldung und Registrierung
+
+Die öffentlichen Angular-Seiten `/login`, `/registrieren` und `/login/ott` verwenden
+das Design der Startseite. Der AuthAndSecurity-Dienst muss lokal auf Port 8080 laufen.
+Die Anmeldung erfolgt ohne Passwort über E-Mail-Link/Einmalcode oder über Google.
+
+- Die Startseite verlinkt auf die Angular-Formulare im selben Tab.
+- Geschützte Seiten leiten zu `/login?next=…` weiter. Als Rücksprungziele sind nur
+  `/designer`, `/profil` und `/guthaben` zugelassen.
+- Nach einer Linkanforderung erscheint die Bestätigungsseite. Ein E-Mail-Code wird
+  erst durch einen ausdrücklichen Klick bestätigt; ein GET verbraucht ihn nicht.
+- Google nutzt die bestehende Backend-Anmeldung in einem neuen Tab. Bei der Rückkehr
+  wird die Sitzung geprüft. Eine manuelle Prüfung ist ebenfalls möglich.
+
+### Bestehende Backend-Schnittstellen
+
+`AuthFormsService` ist ein Adapter für die vorhandenen Spring-/Thymeleaf-Formulare,
+keine neue JSON-API. Er liest einen frischen CSRF-Wert aus der passenden Formularseite,
+sendet URL-kodierte Formulardaten mit Session-Cookie und wertet die Ziel-URL des
+Redirects aus. Backend-HTML wird nicht in die Angular-Oberfläche eingesetzt.
+
+Verwendet werden `/login`, `/register`, `/ott/generate`, `/ott/sent`, `/login/ott`
+und der vorhandene Token-Endpunkt `/api/token`. Änderungen an den Backend-Pfaden,
+dem CSRF-Feld `_csrf` oder den Redirect-Fehlercodes müssen im Adapter berücksichtigt werden.
+
+### Proxy und Deployment
+
+Der Dev-Server verwendet `proxy.conf.cjs`: `/auth/**` geht an Port 8080, wobei der
+Präfix entfernt wird. Lokale Backend-Redirects bekommen den Präfix wieder, damit
+XHR-Aufrufe nicht versehentlich auf den Angular-Seiten landen. Nach einer Änderung
+der Proxy-Konfiguration den Dev-Server neu starten.
+
+Im Deployment muss der Reverse-Proxy dasselbe Routing inklusive der Umschreibung
+lokaler `Location`-Header bereitstellen. Cookies und CSRF-Schutz müssen erhalten bleiben.
+Die InjectionTokens `AUTH_BASE_URL`, `AUTH_FORMS_BASE_URL` und `AUTH_GOOGLE_URL`
+können über Angular-Provider an die jeweilige Umgebung angepasst werden.
+Für E-Mail-Links direkt auf die Angular-Bestätigungsseite im AuthAndSecurity-Dienst
+`app.ott.base-url` auf die öffentliche Frontend-Origin setzen (ohne `/auth` oder
+`/login/ott`). Der Dienst hängt `/login/ott?token=…` selbst an. Bestehende E-Mails
+mit Backend-Links können weiterhin dort bestätigt werden; alternativ lässt sich
+der enthaltene Code direkt in Angular eingeben.
+
+Die automatisierten Tests mocken den Versand und die erfolgreiche Anmeldung.
+Sie erzeugen keine Accounts und versenden keine E-Mails.
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.19.
 
