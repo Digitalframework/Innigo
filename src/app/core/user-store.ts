@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { AuthService } from './auth.service';
 
 export type PlanId = 'free' | 'premium' | 'business';
 
@@ -62,27 +63,34 @@ export const TOKEN_PACKAGES: TokenPackage[] = [
 
 @Injectable({ providedIn: 'root' })
 export class UserStore {
-  readonly name = signal('Stefan Hausner');
-  readonly email = signal('stefan-hausner96@hotmail.de');
+  private readonly auth = inject(AuthService);
+
+  /** E-Mail des angemeldeten Kontos (aus dem Token). */
+  readonly email = computed(() => this.auth.email() ?? '');
+
+  /**
+   * Lokal geänderter Name. Noch ohne Backend-Anbindung: gilt nur bis zum
+   * Neuladen. TODO(API): Profil laden/speichern, sobald es einen Endpunkt gibt.
+   */
+  private readonly nameOverride = signal<string | null>(null);
+  /** Name aus dem Token, sonst der Teil der E-Mail vor dem @. */
+  readonly name = computed(
+    () => this.nameOverride() ?? this.auth.displayName() ?? (this.email().split('@')[0] || ''),
+  );
   readonly avatarUrl = signal<string | null>(null);
 
-  readonly address = signal<Address>({
-    street: 'Musterstraße 12',
-    postalCode: '10115',
-    city: 'Berlin',
-    country: 'Deutschland',
-  });
-
-  readonly paymentMethod = signal<PaymentMethod | null>({
-    brand: 'Visa',
-    last4: '4242',
-    expiry: '09/28',
-  });
+  /** TODO(API): Adresse und Zahlungsmethode vom Backend laden. */
+  readonly address = signal<Address | null>(null);
+  readonly paymentMethod = signal<PaymentMethod | null>(null);
 
   readonly planId = signal<PlanId>('free');
   readonly tokens = signal(175);
 
   readonly plan = computed(() => PLANS.find((p) => p.id === this.planId())!);
+
+  setName(name: string): void {
+    this.nameOverride.set(name);
+  }
 
   updateAvatar(dataUrl: string): void {
     this.avatarUrl.set(dataUrl);

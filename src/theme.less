@@ -1,5 +1,5 @@
-// Roomly — custom dark theme for ng-zorro-antd.
-// Based on the built-in dark theme, re-tinted with the Roomly sage-green palette.
+// Innigo — custom dark theme for ng-zorro-antd.
+// Based on the built-in dark theme, re-tinted with the Innigo sage-green palette.
 // Variable overrides work because Less resolves variables with "last definition wins"
 // across the merged scope, so this order (theme → overrides → core) is what the
 // official ng-zorro-antd theming guide recommends.
@@ -8,27 +8,27 @@
 
 @import 'ng-zorro-antd/style/themes/dark.less';
 
-// ---- Roomly palette ----
-@primary-color: #8fae6f;
-@primary-color-hover: #a3c084;
-@primary-color-active: #75965a;
-@primary-color-outline: rgba(143, 174, 111, 0.2);
+// ---- Innigo palette ----
+@primary-color: #a6c487;
+@primary-color-hover: #b6d198;
+@primary-color-active: #8fae6f;
+@primary-color-outline: rgba(166, 196, 135, 0.2);
 
-@body-background: #16181c;
-@component-background: #1e2126;
-@popover-background: #23262c;
+@body-background: #0e0f11;
+@component-background: #15161a;
+@popover-background: #1c1e22;
 
-@text-color: rgba(255, 255, 255, 0.92);
-@text-color-secondary: rgba(255, 255, 255, 0.58);
-@heading-color: rgba(255, 255, 255, 0.96);
-@disabled-color: rgba(255, 255, 255, 0.28);
+@text-color: #f3f3f1;
+@text-color-secondary: rgba(243, 243, 241, 0.66);
+@heading-color: #f3f3f1;
+@disabled-color: rgba(243, 243, 241, 0.3);
 
-@border-color-base: #33373d;
-@border-color-split: #2a2d33;
-@item-hover-bg: rgba(255, 255, 255, 0.06);
+@border-color-base: #2a2c31;
+@border-color-split: #24262a;
+@item-hover-bg: rgba(255, 255, 255, 0.05);
 
-@border-radius-base: 12px;
-@font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+@border-radius-base: 8px;
+@font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
   sans-serif;
 
 @modal-header-bg: @popover-background;
@@ -38,7 +38,7 @@
 @import 'ng-zorro-antd/style/core/index';
 @import 'ng-zorro-antd/style/entry.less';
 
-// Only pull styles for the components Roomly actually uses (icon, modal, input,
+// Only pull styles for the components Innigo actually uses (icon, modal, input,
 // upload, tooltip, message) instead of ng-zorro-antd's full components.less —
 // that alone cut the initial bundle by ~500kB and got us under the CLI budget.
 @import 'ng-zorro-antd/icon/style/entry.less';

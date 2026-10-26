@@ -9,7 +9,7 @@ import de from '@angular/common/locales/de';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
-import { ROOMLY_ICONS } from './core/icons';
+import { INNIGO_ICONS } from './core/icons';
 
 registerLocaleData(de);
 
@@ -21,6 +21,6 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     provideAnimationsAsync(),
     provideNzI18n(de_DE),
-    provideNzIcons(ROOMLY_ICONS),
+    provideNzIcons(INNIGO_ICONS),
   ],
 };

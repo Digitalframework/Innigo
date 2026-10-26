@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "roomly": {
+    "innigo": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -63,10 +63,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "roomly:build:production"
+              "buildTarget": "innigo:build:production"
             },
             "development": {
-              "buildTarget": "roomly:build:development"
+              "buildTarget": "innigo:build:development"
             }
           },
           "defaultConfiguration": "development"

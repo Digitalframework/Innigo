@@ -1,218 +1,251 @@
 <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
 <header class="site-header">
-  <a class="brand" href="/" aria-label="Innigo Startseite"
-    ><span class="brand-mark" aria-hidden="true">✳</span> innigo<span class="brand-dot">.</span></a
-  >
-  <nav aria-label="Hauptnavigation">
-    <a href="#moeglichkeiten">Möglichkeiten</a>
-    <a href="#so-gehts">So funktioniert’s</a>
-    <a href="#fragen">Fragen & Antworten</a>
-  </nav>
-  <a class="login-link" routerLink="/login">Anmelden <span aria-hidden="true">↗</span></a>
+  <div class="header-inner wrap">
+    <a class="brand" href="/" aria-label="Innigo Startseite"
+      ><span class="brand-mark" aria-hidden="true">✳</span> innigo<span class="brand-dot">.</span></a
+    >
+    <nav aria-label="Hauptnavigation">
+      <a href="#moeglichkeiten">Möglichkeiten</a>
+      <a href="#so-gehts">So funktioniert’s</a>
+      <a href="#fragen">Fragen & Antworten</a>
+    </nav>
+    @if (auth.likelySignedIn()) {
+      <a class="login-link" routerLink="/designer">Zum Designer <span aria-hidden="true">↗</span></a>
+    } @else {
+      <a class="login-link" routerLink="/login">Anmelden <span aria-hidden="true">↗</span></a>
+    }
+  </div>
 </header>
 
 <main id="inhalt">
+  <!-- Hero -->
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="status-dot"></span> EIN NEUER BLICK AUF DEIN ZUHAUSE</p>
+      <p class="eyebrow">Ein neuer Blick auf dein Zuhause</p>
       <h1 id="hero-title">Dein Raum.<br />Deine Ideen.<br /><em>Neu gedacht.</em></h1>
       <p class="hero-description">
         Ein anderer Stil. Ein neues Lieblingsstück. Ein ganz neues Gefühl. Entdecke mit KI, was in
         deinem Zuhause steckt – bevor du etwas veränderst.
       </p>
       <div class="hero-actions">
-        <a class="button button-dark" routerLink="/registrieren"
-          >Account erstellen <span aria-hidden="true">↗</span></a
+        <a class="button button-primary spin-hover" routerLink="/registrieren"
+          >Account erstellen <span class="asterisk" aria-hidden="true">✳</span></a
         >
-        <a class="text-link" href="#so-gehts"
+        <a class="button button-outline" href="#so-gehts"
           >So funktioniert’s <span aria-hidden="true">↓</span></a
         >
       </div>
-      <p class="hero-note">Dein Foto. Dein Stil. Deine nächste Einrichtungsidee.</p>
     </div>
 
-    <div
-      class="hero-visual"
-      [class.sage]="palette() === 'Salbei'"
-      [class.clay]="palette() === 'Terrakotta'"
-    >
-      <div class="visual-caption">
-        <span><span class="spark" aria-hidden="true">✧</span> RAUM FÜR MÖGLICHKEITEN</span
-        ><span>01 / INSPIRATION</span>
-      </div>
-      <app-room-illustration [palette]="palette()" />
-      <span class="room-label"
-        ><span class="status-dot"></span> Ein Raum. Viele Möglichkeiten.</span
-      >
-      <div class="palette-picker">
-        <div>
-          <strong>Welche Farben fühlen sich nach dir an?</strong
-          ><span>Illustrative Farbwelten entdecken</span>
-        </div>
-        <div class="swatches" role="group" aria-label="Farbwelt auswählen">
-          @for (color of palettes; track color) {
-            <button
-              type="button"
-              [class.selected]="palette() === color"
-              [class]="'swatch ' + color.toLowerCase()"
-              [attr.aria-pressed]="palette() === color"
-              [attr.aria-label]="color"
-              [title]="color"
-              (click)="palette.set(color)"
-            >
-              <span></span>
-            </button>
-          }
-        </div>
-      </div>
-    </div>
+    <app-before-after
+      [before]="images.before"
+      [after]="images.after"
+      beforeAlt="Wohnzimmer vor dem Redesign mit grauem Sofa und schlichten Möbeln"
+      afterAlt="Dasselbe Wohnzimmer warm neu gestaltet mit hellem Sofa, Samtsessel, Pflanzen und Kunst"
+      [width]="1698"
+      [height]="926"
+    />
   </section>
 
-  <div class="promise-strip">
-    <span>WENIGER GRÜBELN. MEHR VORSTELLEN.</span>
-    <p>Räume neu gestalten <i>✳</i> Möbel gezielt austauschen <i>✳</i> Deinen Stil entdecken</p>
+  <div class="promise wrap">
+    <p class="promise-claim">Dein Foto. Dein Stil. Deine nächste Einrichtungsidee.</p>
+    <ul>
+      <li><span aria-hidden="true">✳</span> Räume neu gestalten</li>
+      <li><span aria-hidden="true">✳</span> Möbel gezielt austauschen</li>
+      <li><span aria-hidden="true">✳</span> Deinen Stil entdecken</li>
+    </ul>
   </div>
 
-  <section
-    class="possibilities wrap section-space"
-    id="moeglichkeiten"
-    aria-labelledby="possibilities-title"
-  >
-    <div class="section-heading">
-      <p class="eyebrow">DEIN ZUHAUSE KANN MEHR</p>
-      <h2 id="possibilities-title">
-        Große Veränderung.<br />Oder ein kleines <em>Was wäre, wenn?</em>
-      </h2>
-      <p>
-        Du musst noch nicht wissen, wie es am Ende aussehen soll.<br />Fang einfach mit einer Idee
-        an.
-      </p>
-    </div>
-    <div class="feature-grid">
-      <article class="feature feature-room">
-        <span class="feature-number">01 / NEU DENKEN</span>
-        <div class="feature-symbol" aria-hidden="true">⌂</div>
-        <h3>Ein neuer Look für deinen Raum.</h3>
+  <!-- Möglichkeiten -->
+  <section class="possibilities" id="moeglichkeiten" aria-labelledby="possibilities-title">
+    <div class="wrap">
+      <div class="section-intro">
+        <p class="eyebrow">Dein Zuhause kann mehr</p>
+        <h2 id="possibilities-title">
+          Große Veränderung.<br /><span class="dim">Oder ein kleines <em>Was wäre, wenn?</em></span>
+        </h2>
         <p>
-          Foto hochladen, Raum und Einrichtungsstil wählen: Lass die KI deinen Raum neu
-          interpretieren. Von minimalistisch bis Japandi.
+          Du musst noch nicht wissen, wie es am Ende aussehen soll. Fang einfach mit einer Idee an.
         </p>
-        <a href="#so-gehts" class="text-link"
-          >Raumgestaltung entdecken <span aria-hidden="true">↗</span></a
-        >
-      </article>
-      <article class="feature feature-detail">
-        <span class="feature-number">02 / GEZIELT VERÄNDERN</span>
-        <div class="feature-symbol" aria-hidden="true">▱</div>
-        <h3>Ein Möbelstück. Ein anderes Gefühl.</h3>
-        <p>
-          Passt ein anderes Sofa besser? Markiere einzelne Möbel in deinem Foto und probiere aus,
-          wie eine Alternative im Raum wirkt.
-        </p>
-        <a href="#so-gehts" class="text-link"
-          >Möglichkeiten kennenlernen <span aria-hidden="true">↗</span></a
-        >
-      </article>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="feature-number">01 / Neu denken</span>
+          <h3>Ein neuer Look für deinen Raum.</h3>
+          <p>
+            Foto hochladen, Raum und Einrichtungsstil wählen: Lass die KI deinen Raum neu
+            interpretieren. Von minimalistisch bis Japandi.
+          </p>
+          <div class="feature-media">
+            <img
+              [src]="images.styles"
+              alt="Vier Einrichtungsstile: Industrial, Minimalist, Boho und Classic"
+              loading="lazy"
+              width="1200"
+              height="800"
+            />
+          </div>
+          <a href="#so-gehts" class="feature-link"
+            >Raumgestaltung entdecken <span aria-hidden="true">↗</span></a
+          >
+        </article>
+        <article class="feature">
+          <span class="feature-number">02 / Gezielt verändern</span>
+          <h3>Ein Möbelstück. Ein anderes Gefühl.</h3>
+          <p>
+            Passt ein anderes Sofa besser? Markiere einzelne Möbel in deinem Foto und probiere aus,
+            wie eine Alternative im Raum wirkt.
+          </p>
+          <div class="feature-media">
+            <img
+              [src]="images.select"
+              alt="Markierter Sessel in einem Raum, bereit zum Austausch"
+              loading="lazy"
+              width="1200"
+              height="800"
+            />
+          </div>
+          <a href="#so-gehts" class="feature-link"
+            >Möglichkeiten kennenlernen <span aria-hidden="true">↗</span></a
+          >
+        </article>
+      </div>
     </div>
   </section>
 
-  <section class="how-section" id="so-gehts" aria-labelledby="steps-title">
-    <div class="wrap section-space">
-      <div class="section-heading">
-        <p class="eyebrow">VOM FOTO ZUR NEUEN IDEE</p>
-        <h2 id="steps-title">
-          Dein nächstes Wohngefühl.<br /><em>Nur drei Schritte entfernt.</em>
-        </h2>
-      </div>
-      <div class="steps">
-        <article>
-          <span>01</span>
+  <!-- So funktioniert's -->
+  <section class="how wrap" id="so-gehts" aria-labelledby="steps-title">
+    <div class="how-side">
+      <p class="eyebrow">So funktioniert’s</p>
+      <h2 id="steps-title" class="how-sticky">Vom Foto<br />zur <em>neuen Idee.</em></h2>
+      <p class="how-note">„Was wäre, wenn?“ — Neugierde sichtbar gemacht.</p>
+    </div>
+
+    <div class="how-main">
+      <!-- Demo-Video: einfach public/landing/innigo-demo.mp4 durch eine echte
+           Bildschirmaufnahme ersetzen (4:3, ohne Ton). -->
+      <figure class="demo">
+        <div class="demo-bar" aria-hidden="true">
+          <span></span><span></span><span></span>
+          <em>innigo · Designer</em>
+        </div>
+        <video
+          class="demo-video"
+          src="/landing/innigo-demo.mp4"
+          poster="/landing/innigo-demo-poster.jpg"
+          autoplay
+          loop
+          playsinline
+          muted
+          [muted]="true"
+          preload="metadata"
+          aria-label="Demo: Foto hochladen, Sofa markieren und durch ein neues Sofa ersetzen"
+        ></video>
+        <figcaption>
+          <span class="status-dot"></span> Foto hochladen, Möbel markieren, generieren – so einfach
+          geht’s.
+        </figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li>
+          <span class="step-number">01</span>
           <h3>Zeig uns deinen Raum.</h3>
           <p>
             Erstelle einen Account und lade im Designer ein Foto hoch. Am besten hell und gerade
             aufgenommen.
           </p>
-        </article>
-        <article>
-          <span>02</span>
+        </li>
+        <li>
+          <span class="step-number">02</span>
           <h3>Gib die Richtung vor.</h3>
           <p>
             Gestalte den ganzen Raum in einem neuen Stil oder markiere einzelne Möbel, die du
             austauschen möchtest.
           </p>
-        </article>
-        <article>
-          <span>03</span>
+        </li>
+        <li>
+          <span class="step-number">03</span>
           <h3>Entdecke die Veränderung.</h3>
           <p>
             Lass deine Idee visualisieren, betrachte die Ergebnisse und lade deine Favoriten
             herunter.
           </p>
-        </article>
+        </li>
+      </ol>
+    </div>
+
+    <a class="button button-primary how-cta" routerLink="/registrieren"
+      >Mit meinem Raum starten <span aria-hidden="true">↗</span></a
+    >
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq" id="fragen" aria-labelledby="faq-title">
+    <div class="faq-inner">
+      <p class="eyebrow">Gut zu wissen</p>
+      <h2 id="faq-title">Noch ein paar <em>Fragen?</em></h2>
+      <div class="questions">
+        <details>
+          <summary>Was ist Innigo?</summary>
+          <p>
+            Innigo ist dein Werkzeug für KI-gestützte Einrichtungsideen. Auf Basis eines Fotos
+            kannst du deinen Raum neu gestalten lassen oder einzelne Möbel visuell austauschen.
+          </p>
+        </details>
+        <details>
+          <summary>Brauche ich Vorkenntnisse?</summary>
+          <p>
+            Nein. Ein Foto und eine Idee reichen für den Einstieg. Im Designer wählst du Schritt für
+            Schritt deinen Raum, einen Stil oder die Möbel aus, die du verändern möchtest.
+          </p>
+        </details>
+        <details>
+          <summary>Wofür brauche ich einen Account?</summary>
+          <p>
+            Die Startseite kannst du ohne Anmeldung erkunden. Für den Designer und die
+            Bildgenerierung brauchst du einen Account. Über „Account erstellen“ gelangst du zur
+            Registrierung. Nach der Bestätigung mit dem Code aus deiner E-Mail öffnet sich dein
+            Designer.
+          </p>
+        </details>
+        <details>
+          <summary>Wie funktioniert die Bildgenerierung mit Token?</summary>
+          <p>
+            Für die Generierung werden Token verwendet. Dein Guthaben und die verfügbaren Angebote
+            findest du nach der Anmeldung im Bereich „Guthaben & Tarife“.
+          </p>
+        </details>
+        <details>
+          <summary>Kann ich die Entwürfe genau so umsetzen?</summary>
+          <p>
+            Die KI-Bilder dienen als Inspiration. Maße, Materialien und Details können vom echten
+            Raum abweichen. Prüfe deshalb vor einem Kauf, ob Möbel und Abmessungen tatsächlich
+            passen.
+          </p>
+        </details>
       </div>
-      <a class="button button-dark" routerLink="/registrieren"
-        >Mit meinem Raum starten <span aria-hidden="true">↗</span></a
-      >
     </div>
   </section>
 
-  <section class="faq wrap section-space" id="fragen" aria-labelledby="faq-title">
-    <div>
-      <p class="eyebrow">GUT ZU WISSEN</p>
-      <h2 id="faq-title">Noch ein paar<br /><em>Fragen?</em></h2>
-      <p>Hier findest du die ersten Antworten.</p>
-    </div>
-    <div class="questions">
-      <details>
-        <summary>Was ist Innigo?</summary>
-        <p>
-          Innigo ist dein Werkzeug für KI-gestützte Einrichtungsideen. Auf Basis eines Fotos kannst
-          du deinen Raum neu gestalten lassen oder einzelne Möbel visuell austauschen.
-        </p>
-      </details>
-      <details>
-        <summary>Brauche ich Vorkenntnisse?</summary>
-        <p>
-          Nein. Ein Foto und eine Idee reichen für den Einstieg. Im Designer wählst du Schritt für
-          Schritt deinen Raum, einen Stil oder die Möbel aus, die du verändern möchtest.
-        </p>
-      </details>
-      <details>
-        <summary>Wofür brauche ich einen Account?</summary>
-        <p>
-          Die Startseite kannst du ohne Anmeldung erkunden. Für den Designer und die Bildgenerierung
-          brauchst du einen Account. Über „Account erstellen“ gelangst du zur Registrierung. Nach
-          der Bestätigung mit dem Code aus deiner E-Mail öffnet sich dein Designer.
-        </p>
-      </details>
-      <details>
-        <summary>Wie funktioniert die Bildgenerierung mit Token?</summary>
-        <p>
-          Für die Generierung werden Token verwendet. Dein Guthaben und die verfügbaren Angebote
-          findest du nach der Anmeldung im Bereich „Guthaben & Tarife“.
-        </p>
-      </details>
-      <details>
-        <summary>Kann ich die Entwürfe genau so umsetzen?</summary>
-        <p>
-          Die KI-Bilder dienen als Inspiration. Maße, Materialien und Details können vom echten Raum
-          abweichen. Prüfe deshalb vor einem Kauf, ob Möbel und Abmessungen tatsächlich passen.
-        </p>
-      </details>
-    </div>
-  </section>
-
-  <section class="closing wrap">
+  <!-- Abschluss -->
+  <section class="closing">
     <span class="closing-mark" aria-hidden="true">✳</span>
-    <p class="eyebrow">DIE BESTE IDEE BEGINNT MIT DEINEM RAUM</p>
+    <p class="eyebrow">Die beste Idee beginnt mit deinem Raum</p>
     <h2>Mach aus „Was wäre, wenn?“<br /><em>„So könnte es sein.“</em></h2>
-    <a class="button button-light" routerLink="/registrieren"
+    <a class="button button-dark" routerLink="/registrieren"
       >Account erstellen & loslegen <span aria-hidden="true">↗</span></a
     >
   </section>
 </main>
-<footer class="site-footer wrap">
-  <a class="brand" href="/">✳ innigo.</a>
-  <p>Neue Perspektiven für dein Zuhause.</p>
-  <a href="#inhalt">Zurück nach oben ↑</a>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">✳</span> innigo.</a>
+    <p>Neue Perspektiven für dein Zuhause.</p>
+    <a href="#inhalt">Zurück nach oben ↑</a>
+  </div>
 </footer>
+
+<!-- Anmelden / Registrieren als Pop-up -->
+<router-outlet />

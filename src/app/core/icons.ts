@@ -36,7 +36,7 @@ import {
 } from '@ant-design/icons-angular/icons';
 import type { IconDefinition } from '@ant-design/icons-angular';
 
-export const ROOMLY_ICONS: IconDefinition[] = [
+export const INNIGO_ICONS: IconDefinition[] = [
   AppstoreOutline,
   ArrowRightOutline,
   CameraOutline,

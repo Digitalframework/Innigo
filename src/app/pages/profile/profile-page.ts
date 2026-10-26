@@ -21,13 +21,6 @@ export class ProfilePage {
   protected readonly editingName = signal(false);
   protected readonly nameDraft = signal('');
 
-  protected readonly editingEmail = signal(false);
-  protected readonly emailDraft = signal('');
-
-  protected readonly changingPassword = signal(false);
-  protected readonly newPassword = signal('');
-  protected readonly confirmPassword = signal('');
-
   protected readonly editingAddress = signal(false);
   protected readonly addressDraft = signal<Address>({ street: '', postalCode: '', city: '', country: '' });
 
@@ -53,40 +46,15 @@ export class ProfilePage {
 
   protected saveName(): void {
     const value = this.nameDraft().trim();
-    if (value) this.userStore.name.set(value);
+    if (value) this.userStore.setName(value);
     this.editingName.set(false);
     this.message.success('Benutzername gespeichert.');
   }
 
-  protected startEditEmail(): void {
-    this.emailDraft.set(this.userStore.email());
-    this.editingEmail.set(true);
-  }
-
-  protected saveEmail(): void {
-    const value = this.emailDraft().trim();
-    if (value) this.userStore.email.set(value);
-    this.editingEmail.set(false);
-    this.message.success('E-Mail-Adresse gespeichert.');
-  }
-
-  protected togglePasswordForm(): void {
-    this.changingPassword.update((v) => !v);
-    this.newPassword.set('');
-    this.confirmPassword.set('');
-  }
-
-  protected submitPassword(): void {
-    if (!this.newPassword() || this.newPassword() !== this.confirmPassword()) {
-      this.message.error('Die Passwörter stimmen nicht überein.');
-      return;
-    }
-    this.message.success('Passwort erfolgreich geändert.');
-    this.togglePasswordForm();
-  }
-
   protected startEditAddress(): void {
-    this.addressDraft.set({ ...this.userStore.address() });
+    this.addressDraft.set(
+      this.userStore.address() ?? { street: '', postalCode: '', city: '', country: 'Deutschland' },
+    );
     this.editingAddress.set(true);
   }
 

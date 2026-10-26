@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: 32px;
-  height: 68px;
+  height: 76px;
   padding: 0 28px;
   flex: 0 0 auto;
 }
@@ -14,16 +14,17 @@
   text-decoration: none;
   color: var(--rm-text-primary);
   font-weight: 700;
-  font-size: 17px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
 }
 
 .brand-mark {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--rm-radius-md);
   background: var(--rm-bg-panel-raised);
   border: 1px solid var(--rm-border);
   color: var(--rm-accent);
@@ -37,10 +38,13 @@
   margin: 0 auto;
   padding: 4px;
   border-radius: var(--rm-radius-lg);
+  background: var(--rm-bg-panel-raised);
+  border: 1px solid var(--rm-border);
 }
 
 .nav-link {
-  padding: 8px 18px;
+  padding: 7px 18px;
+  border: 1px solid transparent;
   border-radius: var(--rm-radius-md);
   color: var(--rm-text-secondary);
   text-decoration: none;
@@ -53,9 +57,9 @@
   }
 
   &.active {
-    background: var(--rm-bg-panel-raised);
+    background: var(--rm-bg-app);
     color: var(--rm-text-primary);
-    border: 1px solid var(--rm-border);
+    font-weight: 600;
   }
 }
 
@@ -66,13 +70,13 @@
 }
 
 .token-pill {
-  padding: 8px 16px;
+  padding: 9px 18px;
   border-radius: 999px;
   background: var(--rm-bg-panel-raised);
   border: 1px solid var(--rm-border);
   color: var(--rm-text-primary);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
 
@@ -86,8 +90,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--rm-bg-panel-raised);
   border: 1px solid var(--rm-border);

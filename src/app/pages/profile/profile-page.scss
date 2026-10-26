@@ -178,7 +178,11 @@
   color: var(--rm-text-primary);
 }
 
-.password-form,
+.empty-text {
+  font-size: 14px;
+  color: var(--rm-text-secondary);
+}
+
 .address-form,
 .payment-form {
   display: flex;

@@ -1,0 +1,29 @@
+<div class="compare" [style.--pos]="position() + '%'">
+  <img
+    class="compare-img"
+    [src]="before()"
+    [alt]="beforeAlt()"
+    [attr.width]="width()"
+    [attr.height]="height()"
+  />
+  <img
+    class="compare-img compare-after"
+    [src]="after()"
+    [alt]="afterAlt()"
+    [attr.width]="width()"
+    [attr.height]="height()"
+  />
+  <span class="compare-tag tag-before">Original Foto</span>
+  <span class="compare-tag tag-after">KI-Redesign</span>
+  <span class="compare-line" aria-hidden="true"></span>
+  <span class="compare-handle" aria-hidden="true"><i></i><i></i></span>
+  <input
+    class="compare-range"
+    type="range"
+    min="0"
+    max="100"
+    [value]="position()"
+    (input)="onInput($event)"
+    aria-label="Vorher-Nachher-Vergleich verschieben"
+  />
+</div>

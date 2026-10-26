@@ -96,9 +96,9 @@ export interface FurnitureImageResponse {
   widthPx: number;
   heightPx: number;
   sha256: string;
-  widthCm: number;
-  heightCm: number;
-  depthCm: number;
+  widthCm: number | null;
+  heightCm: number | null;
+  depthCm: number | null;
   style: string;
   createdAt: string;
   updatedAt: string;
@@ -106,7 +106,22 @@ export interface FurnitureImageResponse {
   contentUrl: string;
 }
 
-/** Spring-Data-`Page` — nur die Felder, die der Client tatsächlich nutzt. */
+export interface PageSort {
+  empty: boolean;
+  sorted: boolean;
+  unsorted: boolean;
+}
+
+export interface Pageable {
+  offset: number;
+  paged: boolean;
+  sort: PageSort;
+  pageNumber: number;
+  pageSize: number;
+  unpaged: boolean;
+}
+
+/** Vollständige Spring-Data-Page von ImageController.search. */
 export interface Page<T> {
   content: T[];
   totalElements: number;
@@ -118,9 +133,31 @@ export interface Page<T> {
   last: boolean;
   numberOfElements: number;
   empty: boolean;
+  sort: PageSort;
+  pageable: Pageable;
 }
 
 export type SortDirection = 'asc' | 'desc';
+
+export type FurnitureImageSortField =
+  | 'id'
+  | 'name'
+  | 'fileName'
+  | 'sizeBytes'
+  | 'widthCm'
+  | 'heightCm'
+  | 'depthCm'
+  | 'style'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'category.name'
+  | 'category.room'
+  | 'category.slug';
+
+export interface FurnitureImageSort {
+  field: FurnitureImageSortField;
+  direction: SortDirection;
+}
 
 export interface FurnitureImageQuery {
   categoryId?: number;
@@ -131,8 +168,10 @@ export interface FurnitureImageQuery {
   /** Backend-Default: 50 */
   size?: number;
   /** Backend-Default: id,desc */
-  sortBy?: string;
+  sortBy?: FurnitureImageSortField;
   sortDirection?: SortDirection;
+  /** Sortierpriorität von links nach rechts; hat Vorrang vor sortBy. */
+  sort?: readonly FurnitureImageSort[];
 }
 
 /**
@@ -159,7 +198,11 @@ export class FurnitureImageApi {
     if (query.style) params = params.set('style', query.style);
     if (query.page !== undefined) params = params.set('page', query.page);
     if (query.size !== undefined) params = params.set('size', query.size);
-    if (query.sortBy) {
+    if (query.sort?.length) {
+      for (const order of query.sort) {
+        params = params.append('sort', `${order.field},${order.direction}`);
+      }
+    } else if (query.sortBy) {
       params = params.set('sort', `${query.sortBy},${query.sortDirection ?? 'desc'}`);
     }
 
@@ -203,6 +246,7 @@ export class FurnitureImageApi {
 }
 
 function emptyPage<T>(size: number): Page<T> {
+  const sort: PageSort = { empty: true, sorted: false, unsorted: true };
   return {
     content: [],
     totalElements: 0,
@@ -213,5 +257,7 @@ function emptyPage<T>(size: number): Page<T> {
     last: true,
     numberOfElements: 0,
     empty: true,
+    sort,
+    pageable: { offset: 0, paged: true, sort, pageNumber: 0, pageSize: size, unpaged: false },
   };
 }

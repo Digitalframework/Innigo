@@ -3,28 +3,32 @@ import { authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   {
-    path: 'login',
-    loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
-    data: { mode: 'login' },
-    title: 'Innigo — Anmelden',
-  },
-  {
-    path: 'registrieren',
-    loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
-    data: { mode: 'register' },
-    title: 'Innigo — Account erstellen',
-  },
-  {
-    path: 'login/ott',
-    loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
-    data: { mode: 'confirm' },
-    title: 'Innigo — E-Mail bestätigen',
-  },
-  {
+    // Startseite. Anmeldung, Registrierung und Code-Bestätigung öffnen sich als
+    // Pop-up darüber (Kind-Routen im <router-outlet> der Startseite), damit
+    // Links aus E-Mails und der Auth-Guard weiter auf /login usw. zeigen können.
     path: '',
-    pathMatch: 'full',
     loadComponent: () => import('./pages/landing/landing-page').then((m) => m.LandingPage),
     title: 'Innigo — Dein Raum. Neu gedacht.',
+    children: [
+      {
+        path: 'login',
+        loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
+        data: { mode: 'login' },
+        title: 'Innigo — Anmelden',
+      },
+      {
+        path: 'registrieren',
+        loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
+        data: { mode: 'register' },
+        title: 'Innigo — Account erstellen',
+      },
+      {
+        path: 'login/ott',
+        loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
+        data: { mode: 'confirm' },
+        title: 'Innigo — E-Mail bestätigen',
+      },
+    ],
   },
   {
     path: '',

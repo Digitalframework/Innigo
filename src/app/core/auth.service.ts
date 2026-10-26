@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { catchError, finalize, map } from 'rxjs/operators';
 
@@ -20,6 +20,46 @@ interface JwtPayload {
   sub?: string;
   email?: string;
   roles?: string[];
+  /** Namens-Claims – je nach Konfiguration von AuthAndSecurity vorhanden oder nicht. */
+  name?: string;
+  given_name?: string;
+  family_name?: string;
+  firstname?: string;
+  surname?: string;
+}
+
+/**
+ * Merker, dass in diesem Browser schon einmal eine Anmeldung geklappt hat.
+ * Nur ein UI-Hinweis (Startseite zeigt „Zum Designer“); der Zugriff selbst
+ * wird weiterhin vom Auth-Guard geprüft.
+ */
+const SIGNED_IN_HINT = 'innigo.auth.signedIn';
+
+function readHint(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_HINT) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeHint(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(SIGNED_IN_HINT, '1');
+    else localStorage.removeItem(SIGNED_IN_HINT);
+  } catch {
+    /* Storage kann deaktiviert sein. */
+  }
+}
+
+function nameFrom(payload: JwtPayload | null): string | null {
+  if (!payload) return null;
+  const full =
+    payload.name ??
+    [payload.given_name ?? payload.firstname, payload.family_name ?? payload.surname]
+      .filter(Boolean)
+      .join(' ');
+  return full?.trim() || null;
 }
 
 /** Sicherheitsabstand: vor Ablauf erneuern, damit kein Request unterwegs abläuft. */
@@ -45,8 +85,10 @@ function decodeJwt(token: string): JwtPayload | null {
   const payload = token.split('.')[1];
   if (!payload) return null;
   try {
-    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(json) as JwtPayload;
+    // atob liefert Bytes; über TextDecoder, damit Umlaute in Namen stimmen.
+    const binary = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as JwtPayload;
   } catch {
     return null;
   }
@@ -75,6 +117,12 @@ export class AuthService {
   readonly userId = signal<string | null>(null);
   readonly email = signal<string | null>(null);
   readonly roles = signal<string[]>([]);
+  /** Anzeigename aus dem Token, falls AuthAndSecurity ihn mitliefert. */
+  readonly displayName = signal<string | null>(null);
+
+  private readonly signedInHint = signal(readHint());
+  /** Für die Startseite: angemeldet oder in diesem Browser zuletzt angemeldet. */
+  readonly likelySignedIn = computed(() => this.isAuthenticated() || this.signedInHint());
 
   /** Anmeldeseite von AuthAndSecurity, für den Verweis im Fehlerfall. */
   readonly loginUrl = inject(AUTH_LOGIN_URL);
@@ -119,6 +167,9 @@ export class AuthService {
     this.userId.set(null);
     this.email.set(null);
     this.roles.set([]);
+    this.displayName.set(null);
+    this.signedInHint.set(false);
+    writeHint(false);
   }
 
   /**
@@ -151,5 +202,8 @@ export class AuthService {
     this.userId.set(payload?.sub ?? null);
     this.email.set(payload?.email ?? null);
     this.roles.set(res.roles ?? payload?.roles ?? []);
+    this.displayName.set(nameFrom(payload));
+    this.signedInHint.set(true);
+    writeHint(true);
   }
 }

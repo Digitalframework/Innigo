@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,7 +10,15 @@ import { AuthFormsService } from './core/auth-forms.service';
 import { minimumAge } from './pages/auth/auth-page';
 import { FormControl } from '@angular/forms';
 
-const auth = { loginUrl: '/login', getToken: vi.fn(), clear: vi.fn() };
+const likelySignedIn = signal(false);
+const auth = {
+  loginUrl: '/login',
+  getToken: vi.fn(),
+  clear: vi.fn(),
+  likelySignedIn,
+  email: signal<string | null>(null),
+  displayName: signal<string | null>(null),
+};
 const forms = { requestLogin: vi.fn(), register: vi.fn(), confirm: vi.fn() };
 
 function fill(page: HTMLElement, name: string, value: string) {
@@ -52,20 +61,32 @@ describe('Innigo public pages and authentication', () => {
       const router = TestBed.inject(Router);
       expect(router.url.startsWith('/login?')).toBe(true);
       expect(router.parseUrl(router.url).queryParams['next']).toBe(path);
-      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Willkommen');
+      expect(harness.routeNativeElement?.querySelector('#auth-title')?.textContent).toContain(
+        'Willkommen',
+      );
     },
   );
 
-  it('links to the Angular forms and changes the preview palette', async () => {
+  it('links to the Angular forms and moves the before/after comparison', async () => {
     const harness = await RouterTestingHarness.create('/');
     const page = harness.routeNativeElement!;
     expect(page.querySelector('.hero-actions a')?.getAttribute('href')).toBe('/registrieren');
     expect(page.querySelector('.login-link')?.getAttribute('href')).toBe('/login');
     expect(page.querySelector('.login-link')?.getAttribute('target')).toBeNull();
-    page.querySelector<HTMLButtonElement>('[aria-label="Salbei"]')!.click();
+    const range = page.querySelector<HTMLInputElement>('.compare-range')!;
+    range.value = '20';
+    range.dispatchEvent(new Event('input'));
     harness.detectChanges();
-    expect(page.querySelector('.hero-visual')?.classList.contains('sage')).toBe(true);
-    expect(page.querySelector('[aria-label="Salbei"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(page.querySelector<HTMLElement>('.compare')?.style.getPropertyValue('--pos')).toBe('20%');
+  });
+
+  it('shows "Zum Designer" instead of "Anmelden" after a sign-in', async () => {
+    likelySignedIn.set(true);
+    const harness = await RouterTestingHarness.create('/');
+    const link = harness.routeNativeElement!.querySelector('.login-link');
+    expect(link?.textContent).toContain('Zum Designer');
+    expect(link?.getAttribute('href')).toBe('/designer');
+    likelySignedIn.set(false);
   });
 
   it('rejects invalid email before requesting a link', async () => {

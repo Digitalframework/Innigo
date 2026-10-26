@@ -3,12 +3,12 @@ import { GeneratedResult, GenerationCount } from './models';
 import { nextId } from './designer-store';
 
 const PLACEHOLDER_SEEDS = [
-  'roomly-a',
-  'roomly-b',
-  'roomly-c',
-  'roomly-d',
-  'roomly-e',
-  'roomly-f',
+  'innigo-a',
+  'innigo-b',
+  'innigo-c',
+  'innigo-d',
+  'innigo-e',
+  'innigo-f',
 ];
 
 /**

@@ -16,7 +16,7 @@
             </div>
           }
         </div>
-        <h3 class="avatar-name">{{ userStore.name() }}</h3>
+        <h3 class="avatar-name">{{ userStore.name() || 'Dein Konto' }}</h3>
         <p class="avatar-email">{{ userStore.email() }}</p>
 
         <nz-upload
@@ -60,7 +60,7 @@
                 (keyup.enter)="saveName()"
               />
             } @else {
-              <span class="field-value">{{ userStore.name() }}</span>
+              <span class="field-value">{{ userStore.name() || '—' }}</span>
             }
           </div>
           @if (editingName()) {
@@ -73,61 +73,18 @@
         <div class="field-row">
           <div class="field-info">
             <span class="field-label">E-Mail</span>
-            @if (editingEmail()) {
-              <input
-                nz-input
-                type="email"
-                [ngModel]="emailDraft()"
-                (ngModelChange)="emailDraft.set($event)"
-                (keyup.enter)="saveEmail()"
-              />
-            } @else {
-              <span class="field-value">{{ userStore.email() }}</span>
-            }
+            <span class="field-value">{{ userStore.email() || '—' }}</span>
           </div>
-          @if (editingEmail()) {
-            <button type="button" class="btn-primary" (click)="saveEmail()">Speichern</button>
-          } @else {
-            <button type="button" class="link-btn" (click)="startEditEmail()">Bearbeiten</button>
-          }
         </div>
-
-        <div class="field-row">
-          <div class="field-info">
-            <span class="field-label">Passwort</span>
-            <span class="field-value">••••••••••</span>
-          </div>
-          <button type="button" class="link-btn" (click)="togglePasswordForm()">
-            {{ changingPassword() ? 'Abbrechen' : 'Passwort ändern' }}
-          </button>
-        </div>
-
-        @if (changingPassword()) {
-          <div class="password-form">
-            <input
-              nz-input
-              type="password"
-              placeholder="Neues Passwort"
-              [ngModel]="newPassword()"
-              (ngModelChange)="newPassword.set($event)"
-            />
-            <input
-              nz-input
-              type="password"
-              placeholder="Passwort bestätigen"
-              [ngModel]="confirmPassword()"
-              (ngModelChange)="confirmPassword.set($event)"
-            />
-            <button type="button" class="btn-primary" (click)="submitPassword()">Aktualisieren</button>
-          </div>
-        }
       </section>
 
       <section class="card">
         <div class="card-header">
           <span class="card-title"><nz-icon nzType="environment" nzTheme="outline" /> Adresse</span>
           @if (!editingAddress()) {
-            <button type="button" class="link-btn" (click)="startEditAddress()">Bearbeiten</button>
+            <button type="button" class="link-btn" (click)="startEditAddress()">
+              {{ userStore.address() ? 'Bearbeiten' : 'Hinzufügen' }}
+            </button>
           }
         </div>
 
@@ -161,12 +118,14 @@
             />
             <button type="button" class="btn-primary" (click)="saveAddress()">Speichern</button>
           </div>
-        } @else {
+        } @else if (userStore.address(); as address) {
           <p class="address-text">
-            {{ userStore.address().street }}<br />
-            {{ userStore.address().postalCode }} {{ userStore.address().city }}<br />
-            {{ userStore.address().country }}
+            {{ address.street }}<br />
+            {{ address.postalCode }} {{ address.city }}<br />
+            {{ address.country }}
           </p>
+        } @else {
+          <p class="empty-text">Noch keine Adresse hinterlegt.</p>
         }
       </section>
 
@@ -174,7 +133,9 @@
         <div class="card-header">
           <span class="card-title"><nz-icon nzType="credit-card" nzTheme="outline" /> Zahlungsmethode</span>
           @if (!editingPayment()) {
-            <button type="button" class="link-btn" (click)="startEditPayment()">Ändern</button>
+            <button type="button" class="link-btn" (click)="startEditPayment()">
+              {{ userStore.paymentMethod() ? 'Ändern' : 'Hinzufügen' }}
+            </button>
           }
         </div>
 
@@ -203,7 +164,7 @@
             </div>
           </div>
         } @else {
-          <p class="field-value">Keine Zahlungsmethode hinterlegt.</p>
+          <p class="empty-text">Noch keine Zahlungsmethode hinterlegt.</p>
         }
       </section>
     </div>

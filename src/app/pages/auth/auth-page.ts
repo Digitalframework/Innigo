@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
+import { Component, DestroyRef, DOCUMENT, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -14,7 +14,6 @@ import { Observable, finalize, switchMap, timeout } from 'rxjs';
 import { AUTH_GOOGLE_URL } from '../../core/api-config';
 import { AuthFormError, AuthFormsService } from '../../core/auth-forms.service';
 import { AuthService, NotAuthenticatedError } from '../../core/auth.service';
-import { RoomIllustration } from '../../shared/room-illustration/room-illustration';
 
 export function minimumAge(control: AbstractControl): Record<string, boolean> | null {
   if (!control.value) return null;
@@ -36,7 +35,7 @@ export function minimumAge(control: AbstractControl): Record<string, boolean> | 
 
 @Component({
   selector: 'app-auth-page',
-  imports: [ReactiveFormsModule, RouterLink, RoomIllustration],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './auth-page.html',
   styleUrl: './auth-page.scss',
 })
@@ -94,12 +93,26 @@ export class AuthPage {
       // Do not leave a one-time credential in browser history or referrer URLs.
       this.location.replaceState('/login/ott', `next=${encodeURIComponent(this.next)}`);
     }
+    // Als Pop-up über der Startseite: Seite dahinter nicht mitscrollen lassen.
+    const body = inject(DOCUMENT).body;
+    body.style.overflow = 'hidden';
+    this.destroyRef.onDestroy(() => (body.style.overflow = ''));
     // Store only an allow-listed destination, never credentials or registration data.
     try {
       sessionStorage.setItem('innigo.auth.next', this.next);
     } catch {
       /* Storage may be disabled. */
     }
+  }
+
+  /** Schließt das Pop-up und lässt die Startseite stehen. */
+  protected close(): void {
+    void this.router.navigate(['/']);
+  }
+
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.close();
   }
 
   protected invalid(name: keyof typeof this.form.controls): boolean {

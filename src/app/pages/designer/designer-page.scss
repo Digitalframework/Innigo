@@ -1,8 +1,8 @@
 .designer {
   display: flex;
-  gap: 20px;
+  gap: 24px;
   height: 100%;
-  padding: 20px 28px 28px;
+  padding: 4px 28px 28px;
 
   @media (max-width: 880px) {
     flex-direction: column;
@@ -12,16 +12,44 @@
 }
 
 .sidebar {
-  flex: 0 0 320px;
-  width: 320px;
+  // 300px Inhalt + 12px Spur für die Scrollbar. Die Spur liegt per negativem
+  // Margin im Abstand zum Canvas, damit die Panels bündig bleiben und die
+  // Scrollbar nicht in die Karten ragt.
+  flex: 0 0 312px;
+  width: 312px;
+  margin-right: -12px;
+  padding-right: 6px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+  }
+
+  &:hover {
+    scrollbar-color: var(--rm-border) transparent;
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--rm-border);
+    }
+  }
 
   @media (max-width: 880px) {
     width: 100%;
     flex: 0 0 auto;
+    margin-right: 0;
+    padding-right: 0;
   }
 }
 
@@ -33,7 +61,7 @@ app-furniture-panel {
   background: var(--rm-bg-panel);
   border: 1px solid var(--rm-border);
   border-radius: var(--rm-radius-lg);
-  padding: 18px 20px;
+  padding: 20px 20px 22px;
   flex: 0 0 auto;
 }
 
@@ -41,7 +69,7 @@ app-furniture-panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
   gap: 8px;
 }
 
@@ -51,15 +79,16 @@ app-furniture-panel {
   gap: 8px;
   color: var(--rm-accent);
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: 15.5px;
+  letter-spacing: -0.005em;
 }
 
 .link-btn {
   background: none;
   border: none;
-  color: var(--rm-text-tertiary);
+  color: var(--rm-text-secondary);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   padding: 0;
 
@@ -70,28 +99,29 @@ app-furniture-panel {
 
 .panel-text {
   color: var(--rm-text-secondary);
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.7;
 }
 
 .project-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 0;
-  border-top: 1px solid var(--rm-border-subtle);
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rm-border);
 
-  &:first-of-type {
-    border-top: none;
-    padding-top: 2px;
+  &:last-child {
+    padding-bottom: 0;
   }
 }
 
 .project-label {
   display: block;
-  font-size: 11px;
+  font-size: 10.5px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--rm-text-tertiary);
 }
 
@@ -100,7 +130,7 @@ app-furniture-panel {
   font-size: 14px;
   font-weight: 600;
   color: var(--rm-text-primary);
-  margin-top: 2px;
+  margin-top: 6px;
 }
 
 .canvas-card {
@@ -108,7 +138,7 @@ app-furniture-panel {
   position: relative;
   background: var(--rm-bg-panel);
   border: 1px solid var(--rm-border);
-  border-radius: var(--rm-radius-xl);
+  border-radius: var(--rm-radius-lg);
   overflow: hidden;
   min-width: 0;
 
@@ -149,9 +179,9 @@ app-furniture-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--rm-radius-lg);
+  width: 60px;
+  height: 60px;
+  border-radius: var(--rm-radius-xl);
   background: var(--rm-accent);
   color: var(--rm-accent-contrast);
   font-size: 26px;
@@ -225,7 +255,7 @@ app-furniture-panel {
   position: absolute;
   border: 2px solid var(--rm-accent);
   border-radius: 6px;
-  background: rgba(143, 174, 111, 0.14);
+  background: var(--rm-accent-bg);
   cursor: pointer;
   padding: 0;
 }
@@ -239,14 +269,14 @@ app-furniture-panel {
   font-size: 11px;
   font-weight: 700;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--rm-radius-sm);
   white-space: nowrap;
 }
 
 .draft-box {
   position: absolute;
   border: 2px dashed var(--rm-accent);
-  background: rgba(143, 174, 111, 0.08);
+  background: rgba(166, 196, 135, 0.08);
   border-radius: 4px;
   pointer-events: none;
 }
@@ -258,10 +288,11 @@ app-furniture-panel {
   bottom: 24px;
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 999px;
-  background: var(--rm-bg-panel-raised);
+  gap: 4px;
+  padding: 5px;
+  border-radius: var(--rm-radius-lg);
+  background: rgba(21, 22, 26, 0.88);
+  backdrop-filter: blur(6px);
   border: 1px solid var(--rm-border);
   box-shadow: var(--rm-shadow-md);
   z-index: 5;
@@ -273,7 +304,7 @@ app-furniture-panel {
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 50%;
+  border-radius: var(--rm-radius-md);
   border: none;
   background: transparent;
   color: var(--rm-text-secondary);
@@ -318,11 +349,11 @@ app-furniture-panel {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(30, 33, 38, 0.92);
+  padding: 5px 6px 5px 12px;
+  border-radius: var(--rm-radius-md);
+  background: rgba(21, 22, 26, 0.88);
   border: 1px solid var(--rm-border);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
 }
 
 .generation-label {
@@ -341,9 +372,9 @@ app-furniture-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--rm-radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--rm-text-secondary);
@@ -371,10 +402,11 @@ app-furniture-panel {
 }
 
 .btn-ghost {
-  padding: 13px 18px;
+  padding: 11px 20px;
   border-radius: 999px;
   border: 1px solid var(--rm-border);
-  background: var(--rm-bg-panel-raised);
+  background: rgba(21, 22, 26, 0.88);
+  backdrop-filter: blur(6px);
   color: var(--rm-text-primary);
   font-weight: 600;
   font-size: 13.5px;
@@ -387,13 +419,14 @@ app-furniture-panel {
 }
 
 .btn-generate {
-  padding: 14px 26px;
+  padding: 12px 26px;
   border-radius: 999px;
   border: none;
   background: var(--rm-accent);
   color: var(--rm-accent-contrast);
   font-weight: 700;
   font-size: 14.5px;
+  letter-spacing: 0.005em;
   cursor: pointer;
   box-shadow: var(--rm-shadow-md);
   transition: background-color 0.15s ease;
@@ -459,8 +492,8 @@ app-furniture-panel {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
-  background: rgba(20, 21, 24, 0.72);
+  border-radius: var(--rm-radius-md);
+  background: rgba(21, 22, 26, 0.8);
   color: #fff;
   text-decoration: none;
   backdrop-filter: blur(4px);
