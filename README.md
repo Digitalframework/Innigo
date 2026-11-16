@@ -45,6 +45,28 @@ der enthaltene Code direkt in Angular eingeben.
 Die automatisierten Tests mocken den Versand und die erfolgreiche Anmeldung.
 Sie erzeugen keine Accounts und versenden keine E-Mails.
 
+## Bildgenerierung
+
+Der Designer ruft `generation-backend-python` (Flask, Port 5000) auf. Der Dev-Server
+leitet `/generation-api/**` per `proxy.conf.cjs` auf `http://localhost:5000/api/**`
+weiter; das JWT hängt der `authInterceptor` an.
+
+Ablauf pro Bild: `POST /generation-api/generate` antwortet sofort mit `202 { jobId }`,
+danach fragt `GenerationService` alle 2,5 s `GET /generation-api/jobs/{jobId}` ab, bis
+der Job `done` oder `failed` ist, und lädt dann `GET …/jobs/{jobId}/image`. Bei 2–4
+Bildern laufen entsprechend viele Jobs parallel; das Lade-Overlay zeigt den Fortschritt.
+
+Voraussetzungen lokal: AuthAndSecurity (8080), generation-backend (8081, Katalog) und
+generation-backend-python (5000, Standard `TASKS_MODE=local`). Im Möbel-Panel muss
+mindestens ein Katalog-Möbelstück ausgewählt sein, sonst startet keine Generierung.
+
+Ohne Backend (reine UI-Arbeit) liefert `GENERATION_MODE = 'mock'` Platzhalterbilder:
+
+```ts
+// app.config.ts
+{ provide: GENERATION_MODE, useValue: 'mock' },
+```
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.19.
 
 ## Development server

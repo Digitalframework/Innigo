@@ -16,12 +16,38 @@ export const DEFAULT_API_BASE_URL = 'http://localhost:8081/api';
  */
 export const DEFAULT_AUTH_BASE_URL = '/auth/api';
 
+/**
+ * Basis-URL des Python-Bildgenerierungs-Backends (generation-backend-python, Port 5000).
+ *
+ * Relativ aus demselben Grund wie `DEFAULT_AUTH_BASE_URL`: Das Flask-Backend hat
+ * keine CORS-Konfiguration. `proxy.conf.cjs` leitet `/generation-api/**` im
+ * Dev-Server auf `http://localhost:5000/api/**` um. Beim Deployment denselben
+ * Pfad im Reverse-Proxy bereitstellen oder `GENERATION_API_BASE_URL` überschreiben.
+ */
+export const DEFAULT_GENERATION_API_BASE_URL = '/generation-api';
+
+/**
+ * `api`: echte Generierung über generation-backend-python (Jobs + Polling).
+ * `mock`: Platzhalterbilder ohne Backend — für reine UI-Arbeit.
+ */
+export type GenerationMode = 'api' | 'mock';
+
 /** Öffentliche Angular-Anmeldeseite. */
 export const DEFAULT_AUTH_LOGIN_URL = '/login';
 
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', {
   providedIn: 'root',
   factory: () => DEFAULT_API_BASE_URL,
+});
+
+export const GENERATION_API_BASE_URL = new InjectionToken<string>('GENERATION_API_BASE_URL', {
+  providedIn: 'root',
+  factory: () => DEFAULT_GENERATION_API_BASE_URL,
+});
+
+export const GENERATION_MODE = new InjectionToken<GenerationMode>('GENERATION_MODE', {
+  providedIn: 'root',
+  factory: () => 'api',
 });
 
 export const AUTH_BASE_URL = new InjectionToken<string>('AUTH_BASE_URL', {

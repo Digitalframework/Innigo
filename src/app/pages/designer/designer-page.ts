@@ -5,7 +5,13 @@ import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 import { NzMessageService } from 'ng-zorro-antd/message';
 
 import { DesignerStore } from '../../core/designer-store';
-import { GenerationService } from '../../core/generation.service';
+import {
+  GenerationError,
+  GenerationProgress,
+  GenerationService,
+  buildGenerationPrompt,
+} from '../../core/generation.service';
+import { UserStore } from '../../core/user-store';
 import { BoundingBox, FurnitureItem, GenerationCount, RoomType, StyleType } from '../../core/models';
 
 import { ModeSelectModal } from './mode-select-modal/mode-select-modal';
@@ -37,6 +43,10 @@ export class DesignerPage {
   protected readonly store = inject(DesignerStore);
   private readonly generationService = inject(GenerationService);
   private readonly message = inject(NzMessageService);
+  private readonly userStore = inject(UserStore);
+
+  /** Statuszeile im Lade-Overlay, z. B. „1 von 2 fertig · 1 in Arbeit“. */
+  protected readonly generationStatus = signal<string | null>(null);
 
   protected readonly generationOptions: GenerationCount[] = [1, 2, 3, 4];
 
@@ -197,14 +207,43 @@ export class DesignerPage {
   }
 
   protected async generate(): Promise<void> {
-    if (!this.store.canGenerate() || this.store.isGenerating()) return;
+    const roomImage = this.store.uploadedImage();
+    if (!roomImage || !this.store.canGenerate() || this.store.isGenerating()) return;
+    const count = this.store.generationCount();
     this.store.isGenerating.set(true);
+    this.generationStatus.set(null);
     try {
-      const results = await this.generationService.generate(this.store.generationCount());
-      this.store.results.set(results);
-      this.message.success('Deine Bilder wurden erstellt!');
+      const outcome = await this.generationService.generate(
+        {
+          roomImage,
+          imageIds: this.store.selectedFurnitureImageIds(),
+          prompt: buildGenerationPrompt({
+            mode: this.store.mode(),
+            room: this.store.room(),
+            style: this.store.style(),
+            furniture: this.store.furniture(),
+          }),
+        },
+        count,
+        (progress) => this.generationStatus.set(describeProgress(progress)),
+      );
+      revokeBlobUrls(this.store.results());
+      this.store.results.set(outcome.results);
+      if (outcome.balance !== null) this.userStore.tokens.set(outcome.balance);
+      if (outcome.failures.length > 0) {
+        this.message.warning(
+          `${outcome.results.length} von ${count} Bildern erstellt. ${outcome.failures[0]}`,
+        );
+      } else {
+        this.message.success('Deine Bilder wurden erstellt!');
+      }
+    } catch (err) {
+      this.message.error(
+        err instanceof GenerationError ? err.message : 'Die Generierung ist fehlgeschlagen.',
+      );
     } finally {
       this.store.isGenerating.set(false);
+      this.generationStatus.set(null);
     }
   }
 
@@ -217,5 +256,20 @@ export class DesignerPage {
     this.store.resetProject();
     this.selectToolActive.set(false);
     this.message.info('Projekt zurückgesetzt.');
+  }
+}
+
+function describeProgress(p: GenerationProgress): string {
+  if (p.done === 0 && p.running === 0) return 'In der Warteschlange…';
+  const parts = [`${p.done} von ${p.total} fertig`];
+  if (p.running > 0) parts.push(`${p.running} in Arbeit`);
+  if (p.queued > 0) parts.push(`${p.queued} wartend`);
+  return parts.join(' · ');
+}
+
+/** Generierte Bilder sind Blob-URLs; alte freigeben, bevor neue sie ersetzen. */
+function revokeBlobUrls(results: { imageUrl: string }[]): void {
+  for (const result of results) {
+    if (result.imageUrl.startsWith('blob:')) URL.revokeObjectURL(result.imageUrl);
   }
 }

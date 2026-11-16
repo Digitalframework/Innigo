@@ -1,6 +1,14 @@
 // Spring uses root-relative redirects. Keep XHR redirects inside the auth proxy
 // so /login remains the Angular page and the response URL identifies the outcome.
 module.exports = {
+  // generation-backend-python (Flask, Port 5000) hat kein CORS — über den Proxy
+  // ist der Aufruf same-origin. /generation-api/jobs/… → /api/jobs/…
+  '/generation-api/**': {
+    target: 'http://localhost:5000',
+    secure: false,
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/generation-api/, '/api'),
+  },
   '/auth/**': {
     target: 'http://localhost:8080',
     secure: false,

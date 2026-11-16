@@ -16,6 +16,8 @@ const MESSAGES = [
 })
 export class LoadingOverlay {
   readonly visible = input(false);
+  /** Fortschritt der Generierungs-Jobs; ohne Wert nur die wechselnden Texte. */
+  readonly status = input<string | null>(null);
 
   protected readonly messages = MESSAGES;
   protected readonly messageIndex = signal(0);

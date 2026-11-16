@@ -7,6 +7,9 @@
       </div>
       <h3 class="title">Dein Raum wird gestaltet</h3>
       <p class="message">{{ messages[messageIndex()] }}</p>
+      @if (status(); as text) {
+        <p class="message">{{ text }}</p>
+      }
       <div class="progress-track">
         <div class="progress-fill"></div>
       </div>

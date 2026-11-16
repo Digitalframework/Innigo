@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/comm
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 
-import { API_BASE_URL, AUTH_BASE_URL } from './api-config';
+import { API_BASE_URL, AUTH_BASE_URL, GENERATION_API_BASE_URL } from './api-config';
 import { AuthService } from './auth.service';
 
 function withBearer<T>(req: HttpRequest<T>, token: string): HttpRequest<T> {
@@ -10,17 +10,20 @@ function withBearer<T>(req: HttpRequest<T>, token: string): HttpRequest<T> {
 }
 
 /**
- * Hängt das JWT von AuthAndSecurity an alle Backend-Requests.
+ * Hängt das JWT von AuthAndSecurity an alle Backend-Requests
+ * (generation-backend und generation-backend-python).
  *
  * Der Token-Endpunkt selbst wird ausgenommen — er authentifiziert sich über
  * das Session-Cookie und würde sonst eine Endlosschleife auslösen.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const apiBaseUrl = inject(API_BASE_URL);
+  const generationBaseUrl = inject(GENERATION_API_BASE_URL);
   const authBaseUrl = inject(AUTH_BASE_URL);
   const auth = inject(AuthService);
 
-  if (!req.url.startsWith(apiBaseUrl) || req.url.startsWith(`${authBaseUrl}/token`)) {
+  const isBackend = req.url.startsWith(apiBaseUrl) || req.url.startsWith(generationBaseUrl);
+  if (!isBackend || req.url.startsWith(`${authBaseUrl}/token`)) {
     return next(req);
   }
 

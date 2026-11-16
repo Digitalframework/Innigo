@@ -119,7 +119,7 @@
       </nz-upload>
     }
 
-    <app-loading-overlay [visible]="store.isGenerating()" />
+    <app-loading-overlay [visible]="store.isGenerating()" [status]="generationStatus()" />
 
     @if (store.uploadedImage()) {
       <div class="bottom-toolbar">
