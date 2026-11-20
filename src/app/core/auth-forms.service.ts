@@ -49,6 +49,14 @@ export class AuthFormsService {
     );
   }
 
+  /**
+   * Beendet die Session bei AuthAndSecurity (Spring Security `POST /logout`).
+   * Der CSRF-Wert stammt wie bei den übrigen Formularen aus der Login-Seite.
+   */
+  logout() {
+    return this.submit('/login', '/logout', {}).pipe(map(() => undefined));
+  }
+
   private submit(page: string, action: string, values: Record<string, string>) {
     return this.http
       .get(`${this.base}${page}`, { responseType: 'text', withCredentials: true })

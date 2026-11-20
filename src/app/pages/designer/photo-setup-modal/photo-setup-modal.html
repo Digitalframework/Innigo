@@ -1,0 +1,112 @@
+<nz-modal
+  [nzVisible]="visible()"
+  [nzFooter]="null"
+  [nzClosable]="false"
+  [nzCentered]="true"
+  nzWidth="720px"
+  (nzOnCancel)="onCancel()"
+>
+  <ng-container *nzModalContent>
+    <button type="button" class="close-btn" (click)="onCancel()" aria-label="Schließen">
+      <nz-icon nzType="close" nzTheme="outline" />
+    </button>
+
+    @if (step() === 'more') {
+      <span class="step-label">Schritt 1 von 2 · Aufnahmen</span>
+      <h2 class="modal-title">Weitere Perspektiven hinzufügen?</h2>
+      <p class="modal-subtitle">
+        Zusätzliche Aufnahmen desselben Raums aus anderen Blickwinkeln ermöglichen eine präzisere
+        Erfassung von Raummaßen und Wandflächen. Neue Möbel werden dadurch maßstabsgetreuer
+        platziert. Du kannst bis zu {{ remaining() }} weitere Fotos ergänzen.
+      </p>
+
+      @if (photos()[0]; as photo) {
+        <div class="single-preview">
+          <img [src]="photo.dataUrl" alt="Hochgeladenes Raumfoto" />
+          <span class="badge">Hauptbild</span>
+        </div>
+      }
+
+      <div class="option-grid">
+        <nz-upload
+          class="upload-card"
+          [nzMultiple]="true"
+          [nzShowUploadList]="false"
+          [nzBeforeUpload]="beforeUpload()"
+          nzAccept="image/png,image/jpeg,image/webp"
+        >
+          <div class="option-card recommended">
+            <span class="option-icon"><nz-icon nzType="camera" nzTheme="outline" /></span>
+            <span class="option-title">Weitere Fotos hochladen</span>
+            <span class="option-desc">
+              Empfohlen: ein bis zwei Aufnahmen aus einer anderen Ecke des Raums.
+            </span>
+            <span class="option-cta">
+              Fotos auswählen
+              <nz-icon nzType="arrow-right" nzTheme="outline" />
+            </span>
+          </div>
+        </nz-upload>
+
+        <button type="button" class="option-card" (click)="confirm()">
+          <span class="option-icon"><nz-icon nzType="picture" nzTheme="outline" /></span>
+          <span class="option-title">Mit einem Foto fortfahren</span>
+          <span class="option-desc">
+            Die Raummaße werden aus dieser einen Ansicht geschätzt.
+          </span>
+          <span class="option-cta">
+            Fortfahren
+            <nz-icon nzType="arrow-right" nzTheme="outline" />
+          </span>
+        </button>
+      </div>
+    } @else {
+      <span class="step-label">Schritt 1 von 2 · Hauptbild</span>
+      <h2 class="modal-title">Hauptbild für die Generierung festlegen</h2>
+      <p class="modal-subtitle">
+        Bitte bestätige, welches Foto als Hauptbild dient. In diese Ansicht werden die neuen Möbel
+        eingesetzt; die weiteren Aufnahmen werden ausschließlich zur Vermessung des Raums verwendet.
+      </p>
+
+      <div class="photo-grid">
+        @for (photo of photos(); track photo.id; let i = $index) {
+          <button
+            type="button"
+            class="photo-card"
+            [class.selected]="photo.id === effectiveMainId()"
+            [attr.aria-pressed]="photo.id === effectiveMainId()"
+            (click)="select(photo.id)"
+          >
+            <img [src]="photo.dataUrl" [alt]="'Raumfoto ' + (i + 1)" draggable="false" />
+            @if (photo.id === effectiveMainId()) {
+              <span class="badge"><nz-icon nzType="check" nzTheme="outline" /> Hauptbild</span>
+            } @else {
+              <span class="badge muted">Ansicht {{ i + 1 }}</span>
+            }
+          </button>
+        }
+        @if (canAddPhoto()) {
+          <nz-upload
+            class="upload-card"
+            [nzMultiple]="true"
+            [nzShowUploadList]="false"
+            [nzBeforeUpload]="beforeUpload()"
+            nzAccept="image/png,image/jpeg,image/webp"
+          >
+            <div class="photo-card add">
+              <nz-icon nzType="plus" nzTheme="outline" />
+              <span>Weitere Ansicht</span>
+            </div>
+          </nz-upload>
+        }
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-primary" (click)="confirm()">
+          Hauptbild bestätigen
+          <nz-icon nzType="arrow-right" nzTheme="outline" />
+        </button>
+      </div>
+    }
+  </ng-container>
+</nz-modal>

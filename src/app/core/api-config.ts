@@ -50,6 +50,19 @@ export const GENERATION_MODE = new InjectionToken<GenerationMode>('GENERATION_MO
   factory: () => 'api',
 });
 
+/**
+ * `api`: `POST /generation-api/segment_selection` — SAM 2.1 in
+ * generation-backend-python. Ist SAM dort nicht installiert (503), bleibt der
+ * gezogene Rahmen als Fläche.
+ * `mock`: Ellipse im Rahmen, ganz ohne Backend — für reine UI-Arbeit.
+ */
+export type SegmentationMode = 'api' | 'mock';
+
+export const SEGMENTATION_MODE = new InjectionToken<SegmentationMode>('SEGMENTATION_MODE', {
+  providedIn: 'root',
+  factory: () => 'api',
+});
+
 export const AUTH_BASE_URL = new InjectionToken<string>('AUTH_BASE_URL', {
   providedIn: 'root',
   factory: () => DEFAULT_AUTH_BASE_URL,

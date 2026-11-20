@@ -6,31 +6,46 @@
         <button type="button" class="link-btn" (click)="resetProject()">Zurücksetzen</button>
       </div>
 
-      @if (!store.hasProject()) {
-        <p class="panel-text">Lade ein Bild hoch, um Raum und Stil festzulegen.</p>
-      } @else if (store.mode() === 'redesign') {
-        <div class="project-row">
-          <div>
-            <span class="project-label">Raum</span>
-            <span class="project-value">{{ store.room() }}</span>
-          </div>
-          <button type="button" class="link-btn" (click)="openRoomStyleModal()">Ändern</button>
-        </div>
-        <div class="project-row">
-          <div>
-            <span class="project-label">Stil</span>
-            <span class="project-value">{{ store.style() }}</span>
-          </div>
-          <button type="button" class="link-btn" (click)="openRoomStyleModal()">Ändern</button>
-        </div>
+      @if (store.photos().length === 0) {
+        <p class="panel-text">Lade ein oder mehrere Fotos deines Raums hoch, um zu beginnen.</p>
+      } @else if (!store.hasProject()) {
+        <p class="panel-text">Lege fest, wie Innigo deinen Raum bearbeiten soll.</p>
+        <button type="button" class="btn-mode" (click)="openModeModal()">
+          <nz-icon nzType="appstore" nzTheme="outline" /> Modus wählen
+        </button>
       } @else {
         <div class="project-row">
           <div>
+            <span class="project-label">Fotos</span>
+            <span class="project-value">{{ store.photos().length }} von {{ maxPhotos }}</span>
+          </div>
+          <button type="button" class="link-btn" (click)="openPhotoSetupModal()">Bearbeiten</button>
+        </div>
+        <div class="project-row">
+          <div>
             <span class="project-label">Modus</span>
-            <span class="project-value">Einzelne Möbel austauschen</span>
+            <span class="project-value">
+              {{ store.mode() === 'redesign' ? 'Raum komplett neu gestalten' : 'Einzelne Möbel austauschen' }}
+            </span>
           </div>
           <button type="button" class="link-btn" (click)="openModeModal()">Ändern</button>
         </div>
+        @if (store.mode() === 'redesign') {
+          <div class="project-row">
+            <div>
+              <span class="project-label">Raum</span>
+              <span class="project-value">{{ store.room() ?? '–' }}</span>
+            </div>
+            <button type="button" class="link-btn" (click)="openRoomStyleModal()">Ändern</button>
+          </div>
+          <div class="project-row">
+            <div>
+              <span class="project-label">Stil</span>
+              <span class="project-value">{{ store.style() ?? '–' }}</span>
+            </div>
+            <button type="button" class="link-btn" (click)="openRoomStyleModal()">Ändern</button>
+          </div>
+        }
       }
     </section>
 
@@ -62,59 +77,234 @@
       </div>
     } @else if (store.uploadedImage(); as image) {
       <div
+        #canvasWrapper
         class="canvas-image-wrapper"
         [class.select-active]="selectToolActive() && store.mode() === 'furniture'"
+        [class.is-moving]="movingId() !== null"
         (pointerdown)="onBoxPointerDown($event)"
         (pointermove)="onBoxPointerMove($event)"
         (pointerup)="onBoxPointerUp()"
       >
-        <img class="canvas-image" [src]="image" alt="Hochgeladenes Raumbild" draggable="false" />
+        <img
+          #canvasImage
+          class="canvas-image"
+          [src]="image"
+          alt="Hochgeladenes Raumbild"
+          draggable="false"
+          (load)="updateStage()"
+        />
 
-        @if (store.mode() === 'furniture') {
-          @for (item of store.furniture(); track item.id) {
-            <button
-              type="button"
-              class="furniture-box"
-              [style.left.%]="item.box.x"
-              [style.top.%]="item.box.y"
-              [style.width.%]="item.box.width"
-              [style.height.%]="item.box.height"
-              (click)="$event.stopPropagation(); editFurniture(item)"
-            >
-              <span class="furniture-box-label">{{ item.label }}</span>
-            </button>
-          }
+        <!-- Ebene in Bildgröße: alle Koordinaten darin sind % des Bildes. -->
+        @if (store.mode() === 'furniture' && stage(); as s) {
+          <div
+            class="canvas-stage"
+            [style.left.px]="s.left"
+            [style.top.px]="s.top"
+            [style.width.px]="s.width"
+            [style.height.px]="s.height"
+          >
+            <!-- Mitwandernde Vorschau des ausgeschnittenen Objekts. -->
+            @for (item of store.furnitureOnMainPhoto(); track item.id) {
+              @if (isFurnitureMoved(item)) {
+                <img
+                  class="move-preview"
+                  [src]="image"
+                  alt=""
+                  draggable="false"
+                  [style.clip-path]="clipPath(item)"
+                  [style.transform]="'translate(' + item.offset.x + '%, ' + item.offset.y + '%)'"
+                />
+              }
+            }
 
-          @if (draftBox(); as box) {
-            <div
-              class="draft-box"
-              [style.left.%]="box.x"
-              [style.top.%]="box.y"
-              [style.width.%]="box.width"
-              [style.height.%]="box.height"
-            ></div>
-          }
+            <!-- Umrisse: Ursprung gestrichelt, Ziel als laufende Ameisen. -->
+            <svg class="mask-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              @for (item of store.furnitureOnMainPhoto(); track item.id) {
+                @if (item.mask; as mask) {
+                  @if (isFurnitureMoved(item)) {
+                    @for (polygon of mask.polygons; track $index) {
+                      <polygon class="mask-origin" [attr.points]="polygonPoints(polygon)" />
+                    }
+                  }
+                  <g [attr.transform]="'translate(' + item.offset.x + ' ' + item.offset.y + ')'">
+                    @for (polygon of mask.polygons; track $index) {
+                      <polygon class="mask-fill" [attr.points]="polygonPoints(polygon)" />
+                      <polygon class="mask-ants" [attr.points]="polygonPoints(polygon)" />
+                    }
+                  </g>
+                }
+              }
+            </svg>
+
+            @for (item of store.furnitureOnMainPhoto(); track item.id) {
+              @let b = furnitureBounds(item);
+              @if (!item.mask && isFurnitureMoved(item)) {
+                <div
+                  class="box-origin"
+                  [style.left.%]="b.x"
+                  [style.top.%]="b.y"
+                  [style.width.%]="b.width"
+                  [style.height.%]="b.height"
+                ></div>
+              }
+              <div
+                class="furniture-box"
+                role="button"
+                tabindex="0"
+                [class.pending]="item.segmentation === 'pending'"
+                [class.has-mask]="item.mask !== null"
+                [class.moving]="movingId() === item.id"
+                [style.left.%]="b.x + item.offset.x"
+                [style.top.%]="b.y + item.offset.y"
+                [style.width.%]="b.width"
+                [style.height.%]="b.height"
+                [attr.aria-label]="(item.label || 'Möbelstück') + ' bearbeiten'"
+                (pointerdown)="$event.stopPropagation()"
+                (click)="$event.stopPropagation(); editFurniture(item)"
+                (keydown.enter)="editFurniture(item)"
+              >
+                @if (item.label) {
+                  <span class="furniture-box-label">{{ item.label }}</span>
+                }
+
+                @if (item.segmentation === 'pending') {
+                  <span class="segment-status">
+                    <nz-icon nzType="loading" /> Objekt wird erkannt…
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    class="move-handle"
+                    aria-label="Verschieben"
+                    nz-tooltip
+                    nzTooltipTitle="Ziehen, um das neue Möbelstück woanders zu platzieren"
+                    (pointerdown)="startMove(item, $event)"
+                    (pointermove)="onMove($event)"
+                    (pointerup)="endMove($event)"
+                    (pointercancel)="cancelMove()"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <nz-icon nzType="drag" nzTheme="outline" />
+                  </button>
+                }
+
+                <span class="box-actions">
+                  @if (item.segmentation === 'failed') {
+                    <button
+                      type="button"
+                      class="box-action"
+                      aria-label="Objekt erneut erkennen"
+                      nz-tooltip
+                      nzTooltipTitle="Objekt erneut erkennen"
+                      (pointerdown)="$event.stopPropagation()"
+                      (click)="retrySegmentation(item, $event)"
+                    >
+                      <nz-icon nzType="reload" nzTheme="outline" />
+                    </button>
+                  }
+                  @if (isFurnitureMoved(item)) {
+                    <button
+                      type="button"
+                      class="box-action"
+                      aria-label="Position zurücksetzen"
+                      nz-tooltip
+                      nzTooltipTitle="Position zurücksetzen"
+                      (pointerdown)="$event.stopPropagation()"
+                      (click)="resetPosition(item, $event)"
+                    >
+                      <nz-icon nzType="undo" nzTheme="outline" />
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="box-action box-remove"
+                    aria-label="Auswahl entfernen"
+                    (pointerdown)="$event.stopPropagation()"
+                    (click)="deleteFurniture(item, $event)"
+                  >
+                    <nz-icon nzType="close" nzTheme="outline" />
+                  </button>
+                </span>
+              </div>
+            }
+
+            @if (draftBox(); as box) {
+              <div
+                class="draft-box"
+                [style.left.%]="box.x"
+                [style.top.%]="box.y"
+                [style.width.%]="box.width"
+                [style.height.%]="box.height"
+              ></div>
+            }
+          </div>
         }
       </div>
+
+      <!-- Weitere Ansichten desselben Raums: Klick macht sie zum Hauptbild. -->
+      <div class="photo-strip">
+        @for (photo of store.otherPhotos(); track photo.id) {
+          <button
+            type="button"
+            class="photo-thumb"
+            nz-tooltip
+            nzTooltipTitle="Als Hauptbild anzeigen"
+            (click)="selectMainPhoto(photo.id)"
+          >
+            <img [src]="photo.dataUrl" alt="Weitere Ansicht des Raums" draggable="false" />
+            <span
+              class="photo-thumb-remove"
+              role="button"
+              aria-label="Foto entfernen"
+              (click)="removePhoto(photo.id, $event)"
+            >
+              <nz-icon nzType="close" nzTheme="outline" />
+            </span>
+          </button>
+        }
+        @if (store.canAddPhoto()) {
+          <nz-upload
+            class="photo-add"
+            [nzMultiple]="true"
+            [nzShowUploadList]="false"
+            [nzBeforeUpload]="beforeUpload"
+            nzAccept="image/png,image/jpeg,image/webp"
+          >
+            <button type="button" class="photo-thumb photo-thumb-add">
+              <nz-icon nzType="plus" nzTheme="outline" />
+              <span>Ansicht {{ store.photos().length + 1 }}</span>
+            </button>
+          </nz-upload>
+        }
+      </div>
+
+      @if (store.missingPhotos() > 0) {
+        <p class="photo-hint">
+          Tipp: Bis zu {{ store.missingPhotos() }} weitere
+          {{ store.missingPhotos() === 1 ? 'Aufnahme' : 'Aufnahmen' }} aus anderen Blickwinkeln
+          verbessern die Genauigkeit von Raummaßen und Möbelplatzierung.
+        </p>
+      }
     } @else {
       <nz-upload
         nzType="drag"
         class="upload-dropzone"
-        [nzMultiple]="false"
+        [nzMultiple]="true"
         [nzShowUploadList]="false"
         [nzBeforeUpload]="beforeUpload"
         nzAccept="image/png,image/jpeg,image/webp"
       >
         <div class="upload-inner">
           <span class="upload-icon"><nz-icon nzType="upload" nzTheme="outline" /></span>
-          <h2 class="upload-title">Bild hochladen</h2>
+          <h2 class="upload-title">Raumfotos hochladen</h2>
           <p class="upload-subtitle">
-            Ziehe ein Foto deines Raumes hierher oder wähle es aus deinem Explorer. Die KI übernimmt den Rest.
+            Ziehe ein oder mehrere Fotos deines Raums hierher oder wähle sie aus dem Explorer aus.
+            Bis zu {{ maxPhotos }} Aufnahmen aus unterschiedlichen Blickwinkeln verbessern das Ergebnis.
           </p>
           <button type="button" class="btn-primary">
             <nz-icon nzType="camera" nzTheme="outline" /> Datei auswählen
           </button>
-          <p class="upload-hint">JPG, PNG oder WEBP · bis 20 MB</p>
+          <p class="upload-hint">Bis zu {{ maxPhotos }} Fotos · JPG, PNG oder WEBP · je bis 20 MB</p>
         </div>
       </nz-upload>
     }
@@ -179,6 +369,17 @@
     }
   </section>
 </div>
+
+<app-photo-setup-modal
+  [visible]="showPhotoSetupModal()"
+  [photos]="store.photos()"
+  [mainPhotoId]="store.mainPhotoId()"
+  [maxPhotos]="maxPhotos"
+  [beforeUpload]="beforeUpload"
+  (mainSelected)="selectMainPhoto($event)"
+  (confirmed)="onPhotoSetupConfirmed()"
+  (closed)="closePhotoSetupModal()"
+/>
 
 <app-mode-select-modal
   [visible]="showModeModal()"

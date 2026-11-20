@@ -23,6 +23,9 @@
                 } @else {
                   → anderes {{ item.label }}
                 }
+                @if (item.offset.x !== 0 || item.offset.y !== 0) {
+                  · verschoben
+                }
               </span>
             </span>
             <nz-icon nzType="edit" nzTheme="outline" class="edit-icon" />

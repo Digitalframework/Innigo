@@ -110,3 +110,29 @@
     object-fit: cover;
   }
 }
+
+.logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--rm-bg-panel-raised);
+  border: 1px solid var(--rm-border);
+  color: var(--rm-text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--rm-text-primary);
+    border-color: var(--rm-accent);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+}

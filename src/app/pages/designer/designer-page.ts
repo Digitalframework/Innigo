@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzUploadModule, NzUploadFile } from 'ng-zorro-antd/upload';
 import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
@@ -9,16 +9,30 @@ import {
   GenerationError,
   GenerationProgress,
   GenerationService,
+  buildFurnitureEdits,
+  unpairedFurnitureCount,
   buildGenerationPrompt,
 } from '../../core/generation.service';
+import { SegmentationService } from '../../core/segmentation.service';
 import { UserStore } from '../../core/user-store';
-import { BoundingBox, FurnitureItem, GenerationCount, RoomType, StyleType } from '../../core/models';
+import {
+  BoundingBox,
+  FurnitureItem,
+  GenerationCount,
+  MAX_ROOM_PHOTOS,
+  Point,
+  RoomType,
+  StyleType,
+  furnitureBounds,
+  isFurnitureMoved,
+} from '../../core/models';
 
 import { ModeSelectModal } from './mode-select-modal/mode-select-modal';
 import { RoomStyleModal } from './room-style-modal/room-style-modal';
 import { FurnitureBoxModal, FurnitureDraft } from './furniture-box-modal/furniture-box-modal';
 import { FurniturePanel } from './furniture-panel/furniture-panel';
 import { LoadingOverlay } from './loading-overlay/loading-overlay';
+import { PhotoSetupModal } from './photo-setup-modal/photo-setup-modal';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -35,15 +49,18 @@ function clamp(value: number, min: number, max: number): number {
     FurnitureBoxModal,
     FurniturePanel,
     LoadingOverlay,
+    PhotoSetupModal,
   ],
   templateUrl: './designer-page.html',
   styleUrl: './designer-page.scss',
+  host: { '(document:keydown.escape)': 'cancelMove()' },
 })
 export class DesignerPage {
   protected readonly store = inject(DesignerStore);
   private readonly generationService = inject(GenerationService);
   private readonly message = inject(NzMessageService);
   private readonly userStore = inject(UserStore);
+  private readonly segmentation = inject(SegmentationService);
 
   /** Statuszeile im Lade-Overlay, z. B. „1 von 2 fertig · 1 in Arbeit“. */
   protected readonly generationStatus = signal<string | null>(null);
@@ -51,11 +68,40 @@ export class DesignerPage {
   protected readonly generationOptions: GenerationCount[] = [1, 2, 3, 4];
 
   protected readonly showModeModal = signal(false);
+  /** Vorgeschaltet: weitere Perspektiven anbieten bzw. Hauptbild bestätigen. */
+  protected readonly showPhotoSetupModal = signal(false);
+  /** Ob der Fotodialog für dieses Projekt schon bestätigt wurde. */
+  private readonly photoSetupDone = signal(false);
   protected readonly showRoomStyleModal = signal(false);
   protected readonly showFurnitureModal = signal(false);
   protected readonly selectToolActive = signal(false);
   protected readonly editingFurnitureId = signal<string | null>(null);
-  protected readonly pendingBox = signal<BoundingBox | null>(null);
+  /** Gerade gezogener Rahmen, dessen Dialog noch offen ist — Abbrechen verwirft ihn. */
+  private readonly newFurnitureId = signal<string | null>(null);
+
+  // ---- Bühne: exakt die Fläche des angezeigten Bildes ----
+
+  private readonly canvasWrapper = viewChild<ElementRef<HTMLElement>>('canvasWrapper');
+  private readonly canvasImage = viewChild<ElementRef<HTMLImageElement>>('canvasImage');
+
+  /**
+   * Lage des Bildes im Wrapper in px. Rahmen, Masken und Verschiebungen sind
+   * in Prozent *des Bildes* gespeichert; das Bild ist per `object-fit: contain`
+   * eingepasst und füllt den Wrapper nicht immer, daher diese eigene Ebene.
+   */
+  protected readonly stage = signal<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+
+  /** Laufende Verschiebung: Startpunkt des Zeigers und Ausgangs-Offset. */
+  private readonly moving = signal<{ id: string; start: Point; startOffset: Point } | null>(null);
+  protected readonly movingId = computed(() => this.moving()?.id ?? null);
+
+  protected readonly furnitureBounds = furnitureBounds;
+  protected readonly isFurnitureMoved = isFurnitureMoved;
 
   private readonly isDragging = signal(false);
   private readonly dragStart = signal<{ x: number; y: number } | null>(null);
@@ -75,27 +121,113 @@ export class DesignerPage {
 
   protected readonly editingDraft = computed<FurnitureDraft | null>(() => {
     const id = this.editingFurnitureId();
-    if (!id) return null;
+    // Ein neuer Rahmen öffnet den Dialog im Hinzufügen-Modus.
+    if (!id || id === this.newFurnitureId()) return null;
     const item = this.store.furniture().find((f) => f.id === id);
     return item
       ? { label: item.label, replaceMode: item.replaceMode, replacement: item.replacement }
       : null;
   });
 
+  protected readonly maxPhotos = MAX_ROOM_PHOTOS;
+
+  constructor() {
+    effect((onCleanup) => {
+      const wrapper = this.canvasWrapper()?.nativeElement;
+      if (!wrapper) {
+        this.stage.set(null);
+        return;
+      }
+      const observer = new ResizeObserver(() => this.updateStage());
+      observer.observe(wrapper);
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
+  protected updateStage(): void {
+    const wrapper = this.canvasWrapper()?.nativeElement;
+    const image = this.canvasImage()?.nativeElement;
+    if (!wrapper || !image || !image.complete || image.naturalWidth === 0) {
+      this.stage.set(null);
+      return;
+    }
+    const outer = wrapper.getBoundingClientRect();
+    const inner = image.getBoundingClientRect();
+    this.stage.set({
+      left: inner.left - outer.left,
+      top: inner.top - outer.top,
+      width: inner.width,
+      height: inner.height,
+    });
+  }
+
+  /** Zeigerposition in Prozent des Bildes, ungeklemmt. */
+  private toImagePercent(event: PointerEvent): Point | null {
+    const image = this.canvasImage()?.nativeElement;
+    if (!image) return null;
+    const rect = image.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * 100,
+      y: ((event.clientY - rect.top) / rect.height) * 100,
+    };
+  }
+
+  /**
+   * Dropzone und „+“-Kachel teilen sich das: Jede gewählte Datei wird ein Foto,
+   * bis drei erreicht sind. Mehrfachauswahl ist erlaubt.
+   */
   protected readonly beforeUpload = (file: NzUploadFile): boolean => {
     const rawFile = file as unknown as File;
     const reader = new FileReader();
     reader.onload = () => {
-      this.store.setUploadedImage(reader.result as string);
-      this.showModeModal.set(true);
+      const isFirst = this.store.photos().length === 0;
+      if (!this.store.addPhoto(reader.result as string)) {
+        this.message.info(`Es werden höchstens ${MAX_ROOM_PHOTOS} Fotos verwendet.`);
+        return;
+      }
+      // Erst Fotos klären, dann Modus wählen.
+      if (isFirst && !this.photoSetupDone()) this.showPhotoSetupModal.set(true);
     };
     reader.readAsDataURL(rawFile);
     return false;
   };
 
+  protected selectMainPhoto(id: string): void {
+    this.store.setMainPhoto(id);
+    this.dragStart.set(null);
+    this.dragCurrent.set(null);
+  }
+
+  protected removePhoto(id: string, event: Event): void {
+    event.stopPropagation();
+    this.store.removePhoto(id);
+  }
+
+  // ---- Photo setup (vor der Modus-Auswahl) ----
+
+  protected openPhotoSetupModal(): void {
+    this.showPhotoSetupModal.set(true);
+  }
+
+  protected closePhotoSetupModal(): void {
+    this.showPhotoSetupModal.set(false);
+  }
+
+  protected onPhotoSetupConfirmed(): void {
+    this.showPhotoSetupModal.set(false);
+    this.photoSetupDone.set(true);
+    if (!this.store.mode()) this.showModeModal.set(true);
+  }
+
   // ---- Mode / Room / Style modals ----
 
+  /** Ohne bestätigte Fotos geht es zuerst in den Fotodialog. */
   protected openModeModal(): void {
+    if (!this.photoSetupDone()) {
+      this.showPhotoSetupModal.set(true);
+      return;
+    }
     this.showModeModal.set(true);
   }
 
@@ -136,11 +268,10 @@ export class DesignerPage {
   protected onBoxPointerDown(event: PointerEvent): void {
     if (!this.selectToolActive() || this.store.mode() !== 'furniture') return;
     const target = event.currentTarget as HTMLElement;
-    const rect = target.getBoundingClientRect();
-    const point = {
-      x: clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100),
-      y: clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100),
-    };
+    const raw = this.toImagePercent(event);
+    // Nur auf dem Bild selbst beginnen, nicht im leeren Rand daneben.
+    if (!raw || raw.x < 0 || raw.x > 100 || raw.y < 0 || raw.y > 100) return;
+    const point = { x: raw.x, y: raw.y };
     this.dragStart.set(point);
     this.dragCurrent.set(point);
     this.isDragging.set(true);
@@ -149,12 +280,9 @@ export class DesignerPage {
 
   protected onBoxPointerMove(event: PointerEvent): void {
     if (!this.isDragging()) return;
-    const target = event.currentTarget as HTMLElement;
-    const rect = target.getBoundingClientRect();
-    this.dragCurrent.set({
-      x: clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100),
-      y: clamp(((event.clientY - rect.top) / rect.height) * 100, 0, 100),
-    });
+    const raw = this.toImagePercent(event);
+    if (!raw) return;
+    this.dragCurrent.set({ x: clamp(raw.x, 0, 100), y: clamp(raw.y, 0, 100) });
   }
 
   protected onBoxPointerUp(): void {
@@ -164,40 +292,140 @@ export class DesignerPage {
     this.dragStart.set(null);
     this.dragCurrent.set(null);
     if (box && box.width > 2.5 && box.height > 2.5) {
-      this.pendingBox.set(box);
-      this.editingFurnitureId.set(null);
+      // Sofort anlegen und erkennen lassen, während der Dialog offen ist —
+      // so steht die Auswahl meist schon, wenn er bestätigt wird.
+      const id = this.store.addFurniture({ label: '', replaceMode: 'same', replacement: '', box });
+      if (!id) return;
+      this.newFurnitureId.set(id);
+      this.editingFurnitureId.set(id);
       this.showFurnitureModal.set(true);
+      void this.segment(id);
     }
   }
 
+  /** Rahmen → exakte Auswahl. Scheitert sie, bleibt der Rahmen als Fläche. */
+  private async segment(id: string): Promise<void> {
+    const item = this.store.furniture().find((f) => f.id === id);
+    const photo = this.store.photos().find((p) => p.id === item?.photoId);
+    if (!item || !photo) return;
+    this.store.setSegmentation(id, 'pending', null);
+    try {
+      const mask = await this.segmentation.segment(photo, item.box);
+      if (!this.store.furniture().some((f) => f.id === id)) return; // inzwischen gelöscht
+      this.store.setSegmentation(id, 'ready', mask);
+    } catch (err) {
+      console.warn('Segmentierung fehlgeschlagen', err);
+      if (!this.store.furniture().some((f) => f.id === id)) return;
+      this.store.setSegmentation(id, 'failed', null);
+      this.message.warning(
+        'Das Objekt konnte nicht genau erkannt werden – es wird der gezogene Rahmen verwendet.',
+      );
+    }
+  }
+
+  protected retrySegmentation(item: FurnitureItem, event: Event): void {
+    event.stopPropagation();
+    void this.segment(item.id);
+  }
+
   protected editFurniture(item: FurnitureItem): void {
+    if (this.movingId()) return;
     this.editingFurnitureId.set(item.id);
-    this.pendingBox.set(item.box);
     this.showFurnitureModal.set(true);
+  }
+
+  /** X oben rechts am Rahmen. */
+  protected deleteFurniture(item: FurnitureItem, event: Event): void {
+    event.stopPropagation();
+    this.store.removeFurniture(item.id);
+  }
+
+  protected resetPosition(item: FurnitureItem, event: Event): void {
+    event.stopPropagation();
+    this.store.moveFurniture(item.id, { x: 0, y: 0 });
+  }
+
+  // ---- Verschieben (Kreuz in der Mitte der Auswahl) ----
+
+  protected startMove(item: FurnitureItem, event: PointerEvent): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (item.segmentation === 'pending') return;
+    const start = this.toImagePercent(event);
+    if (!start) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.moving.set({ id: item.id, start, startOffset: item.offset });
+  }
+
+  protected onMove(event: PointerEvent): void {
+    const move = this.moving();
+    if (!move) return;
+    const item = this.store.furniture().find((f) => f.id === move.id);
+    const point = this.toImagePercent(event);
+    if (!item || !point) return;
+    // Auswahl bleibt vollständig im Bild.
+    const b = furnitureBounds(item);
+    this.store.moveFurniture(item.id, {
+      x: clamp(move.startOffset.x + point.x - move.start.x, -b.x, 100 - b.x - b.width),
+      y: clamp(move.startOffset.y + point.y - move.start.y, -b.y, 100 - b.y - b.height),
+    });
+  }
+
+  protected endMove(event: PointerEvent): void {
+    if (!this.moving()) return;
+    event.stopPropagation();
+    // Den folgenden click noch abfangen, damit nicht der Dialog aufgeht.
+    setTimeout(() => this.moving.set(null));
+  }
+
+  /** Escape bricht das Verschieben ab und setzt die Auswahl zurück. */
+  protected cancelMove(): void {
+    const move = this.moving();
+    if (!move) return;
+    this.store.moveFurniture(move.id, move.startOffset);
+    this.moving.set(null);
+  }
+
+  // ---- Darstellung der Auswahl ----
+
+  protected polygonPoints(polygon: Point[]): string {
+    return polygon.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
+  }
+
+  /** Hauptumriss als CSS-`clip-path` für die mitwandernde Vorschau. */
+  protected clipPath(item: FurnitureItem): string {
+    const polygon = item.mask?.polygons[0];
+    if (!polygon) {
+      const b = item.box;
+      return `inset(${b.y}% ${100 - b.x - b.width}% ${100 - b.y - b.height}% ${b.x}%)`;
+    }
+    return `polygon(${polygon.map((p) => `${p.x.toFixed(2)}% ${p.y.toFixed(2)}%`).join(', ')})`;
   }
 
   protected onFurnitureConfirmed(draft: FurnitureDraft): void {
     const id = this.editingFurnitureId();
-    if (id) {
-      this.store.updateFurniture(id, draft);
-    } else {
-      const box = this.pendingBox();
-      if (box) this.store.addFurniture({ ...draft, box });
-    }
-    this.message.success(id ? 'Möbelstück aktualisiert.' : 'Möbelstück hinzugefügt.');
+    if (!id) return;
+    const isNew = this.newFurnitureId() === id;
+    this.store.updateFurniture(id, draft);
+    this.newFurnitureId.set(null);
+    this.message.success(isNew ? 'Möbelstück hinzugefügt.' : 'Möbelstück aktualisiert.');
     this.closeFurnitureModal();
   }
 
   protected onFurnitureDeleted(): void {
     const id = this.editingFurnitureId();
     if (id) this.store.removeFurniture(id);
+    this.newFurnitureId.set(null);
     this.closeFurnitureModal();
   }
 
+  /** Abbrechen: ein gerade erst gezogener Rahmen wird verworfen. */
   protected closeFurnitureModal(): void {
+    const newId = this.newFurnitureId();
+    if (newId) this.store.removeFurniture(newId);
+    this.newFurnitureId.set(null);
     this.showFurnitureModal.set(false);
     this.editingFurnitureId.set(null);
-    this.pendingBox.set(null);
   }
 
   // ---- Generation ----
@@ -207,22 +435,40 @@ export class DesignerPage {
   }
 
   protected async generate(): Promise<void> {
-    const roomImage = this.store.uploadedImage();
-    if (!roomImage || !this.store.canGenerate() || this.store.isGenerating()) return;
+    const roomImages = this.store.photosForGeneration();
+    if (!this.store.canGenerate() || this.store.isGenerating()) return;
     const count = this.store.generationCount();
+
+    // Ein gewähltes Katalog-Möbel ersetzt alle markierten; mehrere werden der
+    // Reihe nach zugeordnet (1. markiertes ↔ 1. gewähltes).
+    const imageIds = this.store.selectedFurnitureImageIds();
+    const mainPhotoId = this.store.mainPhoto()?.id ?? null;
+    const unpaired = unpairedFurnitureCount(this.store.furniture(), mainPhotoId, imageIds.length);
+    if (this.store.mode() === 'furniture' && unpaired > 0) {
+      this.message.warning(
+        `${unpaired} markierte(s) Möbelstück(e) ohne Katalog-Möbel. Wähle eines für alle ` +
+          'oder eines je markiertem Möbelstück (in derselben Reihenfolge).',
+      );
+      return;
+    }
+
     this.store.isGenerating.set(true);
     this.generationStatus.set(null);
     try {
       const outcome = await this.generationService.generate(
         {
-          roomImage,
-          imageIds: this.store.selectedFurnitureImageIds(),
+          roomImages,
+          imageIds,
           prompt: buildGenerationPrompt({
             mode: this.store.mode(),
             room: this.store.room(),
             style: this.store.style(),
             furniture: this.store.furniture(),
           }),
+          edits:
+            this.store.mode() === 'furniture'
+              ? buildFurnitureEdits(this.store.furniture(), mainPhotoId, imageIds)
+              : undefined,
         },
         count,
         (progress) => this.generationStatus.set(describeProgress(progress)),
@@ -249,11 +495,13 @@ export class DesignerPage {
 
   protected newUpload(): void {
     this.store.resetProject();
+    this.photoSetupDone.set(false);
     this.selectToolActive.set(false);
   }
 
   protected resetProject(): void {
     this.store.resetProject();
+    this.photoSetupDone.set(false);
     this.selectToolActive.set(false);
     this.message.info('Projekt zurückgesetzt.');
   }

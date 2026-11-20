@@ -3,9 +3,14 @@ import {
   CatalogSelection,
   DesignMode,
   FurnitureItem,
+  FurnitureMask,
   GeneratedResult,
   GenerationCount,
+  MAX_ROOM_PHOTOS,
+  RoomPhoto,
   RoomType,
+  Point,
+  SegmentationState,
   StyleType,
 } from './models';
 
@@ -17,7 +22,36 @@ export function nextId(prefix: string): string {
 
 @Injectable({ providedIn: 'root' })
 export class DesignerStore {
-  readonly uploadedImage = signal<string | null>(null);
+  /** Hochgeladene Fotos desselben Raums, in Upload-Reihenfolge (max. 3). */
+  readonly photos = signal<RoomPhoto[]>([]);
+  /** Das groß angezeigte Foto — hier werden Möbel markiert und eingesetzt. */
+  readonly mainPhotoId = signal<string | null>(null);
+
+  readonly mainPhoto = computed(
+    () => this.photos().find((p) => p.id === this.mainPhotoId()) ?? this.photos()[0] ?? null,
+  );
+  /** Data-URL des Hauptfotos — `null`, solange nichts hochgeladen ist. */
+  readonly uploadedImage = computed(() => this.mainPhoto()?.dataUrl ?? null);
+  /** Die übrigen Fotos, als kleine Vorschauen über dem Hauptfoto. */
+  readonly otherPhotos = computed(() => this.photos().filter((p) => p !== this.mainPhoto()));
+  readonly canAddPhoto = computed(() => this.photos().length < MAX_ROOM_PHOTOS);
+  /** Wie viele weitere Ansichten noch möglich sind (Empfehlung, keine Pflicht). */
+  readonly missingPhotos = computed(() => Math.max(0, MAX_ROOM_PHOTOS - this.photos().length));
+  /** Für das Backend: Hauptfoto zuerst (wird komponiert), dann die anderen Ansichten. */
+  readonly photosForGeneration = computed(() => {
+    const main = this.mainPhoto();
+    return main ? [main, ...this.otherPhotos()].map((p) => p.dataUrl) : [];
+  });
+  /** Foto-IDs in derselben Reihenfolge wie `photosForGeneration`. */
+  readonly photoIdsForGeneration = computed(() => {
+    const main = this.mainPhoto();
+    return main ? [main, ...this.otherPhotos()].map((p) => p.id) : [];
+  });
+  /** Möbelrahmen, die auf dem aktuell großen Foto gezeichnet wurden. */
+  readonly furnitureOnMainPhoto = computed(() =>
+    this.furniture().filter((item) => item.photoId === this.mainPhoto()?.id),
+  );
+
   readonly mode = signal<DesignMode | null>(null);
   readonly room = signal<RoomType | null>(null);
   readonly style = signal<StyleType | null>(null);
@@ -29,7 +63,9 @@ export class DesignerStore {
   readonly catalogSelection = signal<CatalogSelection[]>([]);
 
   /** Kachel-IDs der Auswahl — für die Markierung im Panel. */
-  readonly catalogSelectionIds = computed(() => this.catalogSelection().map((entry) => entry.itemId));
+  readonly catalogSelectionIds = computed(() =>
+    this.catalogSelection().map((entry) => entry.itemId),
+  );
 
   /**
    * Bild-IDs der ausgewählten Möbel, wie generation-backend sie kennt.
@@ -45,14 +81,31 @@ export class DesignerStore {
 
   readonly hasProject = computed(() => this.mode() !== null);
   readonly canGenerate = computed(() => {
-    if (!this.uploadedImage()) return false;
+    if (this.photos().length === 0) return false;
     if (this.mode() === 'redesign') return !!this.room() && !!this.style();
     if (this.mode() === 'furniture') return this.furniture().length > 0;
     return false;
   });
 
-  setUploadedImage(dataUrl: string): void {
-    this.uploadedImage.set(dataUrl);
+  /** Fügt ein Foto hinzu; das erste wird Hauptfoto. `false`, wenn schon drei da sind. */
+  addPhoto(dataUrl: string): boolean {
+    if (!this.canAddPhoto()) return false;
+    const photo: RoomPhoto = { id: nextId('photo'), dataUrl };
+    this.photos.update((list) => [...list, photo]);
+    if (!this.mainPhotoId()) this.mainPhotoId.set(photo.id);
+    this.results.set([]);
+    return true;
+  }
+
+  setMainPhoto(id: string): void {
+    if (this.photos().some((p) => p.id === id)) this.mainPhotoId.set(id);
+  }
+
+  /** Entfernt ein Foto samt der darauf gezeichneten Möbelrahmen. */
+  removePhoto(id: string): void {
+    this.photos.update((list) => list.filter((p) => p.id !== id));
+    this.furniture.update((list) => list.filter((item) => item.photoId !== id));
+    if (this.mainPhotoId() === id) this.mainPhotoId.set(this.photos()[0]?.id ?? null);
     this.results.set([]);
   }
 
@@ -65,8 +118,29 @@ export class DesignerStore {
     this.style.set(style);
   }
 
-  addFurniture(item: Omit<FurnitureItem, 'id'>): void {
-    this.furniture.update((list) => [...list, { ...item, id: nextId('furniture') }]);
+  /**
+   * Neuer Rahmen — gehört zum aktuell großen Foto. Die Segmentierung startet
+   * als `pending`. Gibt die neue ID zurück, `null` ohne Foto.
+   */
+  addFurniture(
+    item: Pick<FurnitureItem, 'label' | 'replaceMode' | 'replacement' | 'box'>,
+  ): string | null {
+    const photoId = this.mainPhoto()?.id;
+    if (!photoId) return null;
+    const id = nextId('furniture');
+    this.furniture.update((list) => [
+      ...list,
+      { ...item, id, photoId, segmentation: 'pending', mask: null, offset: { x: 0, y: 0 } },
+    ]);
+    return id;
+  }
+
+  setSegmentation(id: string, segmentation: SegmentationState, mask: FurnitureMask | null): void {
+    this.updateFurniture(id, { segmentation, mask });
+  }
+
+  moveFurniture(id: string, offset: Point): void {
+    this.updateFurniture(id, { offset });
   }
 
   updateFurniture(id: string, patch: Partial<FurnitureItem>): void {
@@ -96,7 +170,8 @@ export class DesignerStore {
   }
 
   resetProject(): void {
-    this.uploadedImage.set(null);
+    this.photos.set([]);
+    this.mainPhotoId.set(null);
     this.mode.set(null);
     this.room.set(null);
     this.style.set(null);

@@ -97,6 +97,28 @@ app-furniture-panel {
   }
 }
 
+.btn-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--rm-accent);
+  color: var(--rm-accent-contrast);
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--rm-accent-hover);
+  }
+}
+
 .panel-text {
   color: var(--rm-text-secondary);
   font-size: 14px;
@@ -251,6 +273,80 @@ app-furniture-panel {
   pointer-events: none;
 }
 
+/* Ebene exakt über dem angezeigten Bild; Kinder positionieren sich in %. */
+.canvas-stage {
+  position: absolute;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.canvas-image-wrapper.is-moving {
+  cursor: move;
+}
+
+.move-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none !important;
+  user-select: none;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.45));
+}
+
+.mask-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none !important;
+
+  polygon {
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+
+  .mask-fill {
+    fill: var(--rm-accent-bg-strong);
+    stroke: #000;
+    stroke-width: 2px;
+  }
+
+  /* „Laufende Ameisen“ wie bei einer Photoshop-Auswahl. */
+  .mask-ants {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2px;
+    stroke-dasharray: 6 6;
+    animation: marching-ants 0.6s linear infinite;
+  }
+
+  .mask-origin {
+    fill: rgba(0, 0, 0, 0.35);
+    stroke: var(--rm-text-secondary);
+    stroke-width: 1.5px;
+    stroke-dasharray: 4 4;
+  }
+}
+
+@keyframes marching-ants {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+.box-origin {
+  position: absolute;
+  border: 1.5px dashed var(--rm-text-secondary);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  pointer-events: none !important;
+}
+
 .furniture-box {
   position: absolute;
   border: 2px solid var(--rm-accent);
@@ -258,6 +354,147 @@ app-furniture-panel {
   background: var(--rm-accent-bg);
   cursor: pointer;
   padding: 0;
+  outline: none;
+
+  /* Mit Maske zeichnet das SVG den Umriss; der Rahmen bleibt nur Trefferfläche. */
+  &.has-mask {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  &.has-mask:hover,
+  &.has-mask:focus-visible {
+    border: 1px dashed var(--rm-accent);
+  }
+
+  &.pending {
+    border-style: dashed;
+    background: linear-gradient(
+      100deg,
+      var(--rm-accent-bg) 30%,
+      var(--rm-accent-bg-strong) 50%,
+      var(--rm-accent-bg) 70%
+    );
+    background-size: 300% 100%;
+    animation: segment-shimmer 1.4s ease-in-out infinite;
+    cursor: progress;
+  }
+
+  &.moving {
+    cursor: move;
+  }
+
+  &:hover .box-actions,
+  &:focus-within .box-actions,
+  &:hover .move-handle,
+  &:focus-within .move-handle,
+  &.moving .move-handle {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@keyframes segment-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.segment-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--rm-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+/* Kreuz in der Mitte: daran wird die Auswahl verschoben. */
+.move-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--rm-border);
+  border-radius: 50%;
+  background: var(--rm-bg-panel-raised);
+  color: var(--rm-text-primary);
+  font-size: 18px;
+  box-shadow: var(--rm-shadow-md);
+  cursor: move;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--rm-accent);
+    color: var(--rm-accent);
+  }
+}
+
+/* X (und ggf. Zurücksetzen / Erneut erkennen) oben rechts. */
+.box-actions {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.box-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--rm-border);
+  border-radius: 50%;
+  background: var(--rm-bg-panel-raised);
+  color: var(--rm-text-primary);
+  font-size: 11px;
+  box-shadow: var(--rm-shadow-sm);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--rm-accent);
+    color: var(--rm-accent);
+  }
+
+  &.box-remove:hover {
+    border-color: var(--rm-danger);
+    background: var(--rm-danger);
+    color: #fff;
+  }
+}
+
+/* Touch: kein Hover — Bedienelemente immer zeigen. */
+@media (hover: none) {
+  .box-actions,
+  .move-handle {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .furniture-box-label {
@@ -279,6 +516,123 @@ app-furniture-panel {
   background: rgba(166, 196, 135, 0.08);
   border-radius: 4px;
   pointer-events: none;
+}
+
+/* --- Weitere Raumansichten (Bild-in-Bild) --- */
+.photo-strip {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 6;
+}
+
+.photo-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 168px;
+  height: 112px;
+  padding: 0;
+  border-radius: var(--rm-radius-md);
+  border: 2px solid var(--rm-border);
+  background: rgba(21, 22, 26, 0.88);
+  box-shadow: var(--rm-shadow-md);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  &:hover {
+    border-color: var(--rm-accent);
+    transform: translateY(-1px);
+  }
+
+  &:hover .photo-thumb-remove {
+    opacity: 1;
+  }
+
+  @media (max-width: 880px) {
+    width: 112px;
+    height: 76px;
+  }
+}
+
+.photo-thumb-add {
+  flex-direction: column;
+  gap: 4px;
+  border-style: dashed;
+  color: var(--rm-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+
+  nz-icon {
+    font-size: 18px;
+    color: var(--rm-accent);
+  }
+
+  &:hover {
+    color: var(--rm-accent);
+  }
+}
+
+.photo-add ::ng-deep .ant-upload {
+  display: block;
+}
+
+.photo-thumb-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(21, 22, 26, 0.85);
+  color: var(--rm-text-primary);
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    color: var(--rm-danger);
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+.photo-hint {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  max-width: 320px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--rm-radius-md);
+  border: 1px solid var(--rm-border);
+  background: rgba(21, 22, 26, 0.88);
+  backdrop-filter: blur(6px);
+  color: var(--rm-text-primary);
+  font-size: 12.5px;
+  line-height: 1.45;
+  z-index: 6;
 }
 
 /* --- Floating toolbars --- */
@@ -310,7 +664,9 @@ app-furniture-panel {
   color: var(--rm-text-secondary);
   font-size: 15px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover:not(:disabled) {
     background: var(--rm-bg-hover);
@@ -381,7 +737,10 @@ app-furniture-panel {
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
     color: var(--rm-text-primary);
@@ -497,7 +856,9 @@ app-furniture-panel {
   color: #fff;
   text-decoration: none;
   backdrop-filter: blur(4px);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
     background: var(--rm-accent);

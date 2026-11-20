@@ -67,6 +67,38 @@ Ohne Backend (reine UI-Arbeit) liefert `GENERATION_MODE = 'mock'` Platzhalterbil
 { provide: GENERATION_MODE, useValue: 'mock' },
 ```
 
+## Einzelne Möbel austauschen und verschieben
+
+Im Modus „Einzelne Möbel austauschen“ zieht man einen Rahmen um ein Möbelstück.
+Beim Loslassen wird daraus per Segmentierung eine exakte Auswahl (Umriss mit
+„laufenden Ameisen“). Beim Überfahren zeigt der Rahmen oben rechts ein X zum
+Entfernen und in der Mitte ein Kreuz zum Verschieben. Verschobene Auswahlen
+bedeuten: altes Möbelstück entfernen, neues an der Zielposition einsetzen.
+
+Die Auswahl kommt von SAM 2.1 in generation-backend-python. Ohne Backend
+(reine UI-Arbeit) liefert `SEGMENTATION_MODE = 'mock'` eine Ellipse im Rahmen:
+
+```ts
+// app.config.ts
+{ provide: SEGMENTATION_MODE, useValue: 'mock' },
+```
+
+Endpunkt: `POST /generation-api/segment_selection`
+(multipart: `image`, `photo_id` zum Cachen des Bild-Embeddings, `box` als JSON
+`[x0, y0, x1, y1]` normiert auf 0–1). Antwort: `{ "polygons": [[[x, y], …]], "score"?: number }`,
+ebenfalls normiert. Schlägt die Segmentierung fehl, bleibt der Rahmen als Fläche.
+
+Beim Generieren wird die gemerkte Position verwendet: `POST /generate` bekommt
+das Feld `edits` (siehe `FurnitureEdit` in `generation.service.ts`): ein Array
+von Platzierungen, eine je markiertem Möbelstück, mit `image_id` (welches
+Katalog-Möbel), `position` (wo es auf dem Boden steht) und `remove` (Umriss des
+alten Möbelstücks). So lassen sich beliebig viele Möbel austauschen und
+verschieben, auch mehrfach mit demselben Katalog-Möbel. Zuordnung: Ist genau ein
+Katalog-Möbel gewählt, ersetzt es alle markierten; sonst der Reihe nach (erstes
+markiertes ↔ erstes gewähltes). Das Backend entfernt die alten Möbel aus dem
+Foto und stellt die Katalog-Möbel an die Positionen, statt sie an einer Wand zu
+planen.
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.19.
 
 ## Development server

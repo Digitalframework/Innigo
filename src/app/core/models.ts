@@ -30,16 +30,56 @@ export interface BoundingBox {
   height: number;
 }
 
+/** Punkt in Prozent der Bildbreite bzw. -höhe (0–100). */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Exakte Objektauswahl aus der Segmentierung (Segment Anything o. Ä.).
+ * Alle Koordinaten in Prozent des Bildes.
+ */
+export interface FurnitureMask {
+  /** Umrisse des Objekts; der größte zuerst. Mehrere bei verdeckten Teilen. */
+  polygons: Point[][];
+  /** Umgebendes Rechteck aller Umrisse. */
+  bounds: BoundingBox;
+}
+
+/** `pending`: wird erkannt · `ready`: Maske da · `failed`: nur der Rahmen gilt. */
+export type SegmentationState = 'pending' | 'ready' | 'failed';
+
 /** Womit ein markiertes Möbelstück ersetzt wird: gleiche Art, oder frei benannt. */
 export type ReplaceMode = 'same' | 'custom';
 
 export interface FurnitureItem {
   id: string;
+  /** Auf welchem Raumfoto der Rahmen gezeichnet wurde (`RoomPhoto.id`). */
+  photoId: string;
   label: string;
   box: BoundingBox;
   replaceMode: ReplaceMode;
   /** Nur bei `replaceMode === 'custom'` gefüllt. */
   replacement: string;
+  segmentation: SegmentationState;
+  /** Exakte Auswahl; `null`, solange sie läuft oder wenn sie fehlschlug. */
+  mask: FurnitureMask | null;
+  /**
+   * Verschiebung in Prozent des Bildes. `{0, 0}`: das neue Möbelstück
+   * entsteht an derselben Stelle, sonst wird das alte entfernt und das neue
+   * an der verschobenen Position eingesetzt.
+   */
+  offset: Point;
+}
+
+/** Fläche, die ein Möbelstück im Bild einnimmt: Maske, sonst Rahmen. */
+export function furnitureBounds(item: FurnitureItem): BoundingBox {
+  return item.mask?.bounds ?? item.box;
+}
+
+export function isFurnitureMoved(item: FurnitureItem): boolean {
+  return Math.abs(item.offset.x) > 0.01 || Math.abs(item.offset.y) > 0.01;
 }
 
 /**
@@ -56,6 +96,21 @@ export interface CatalogSelection {
   /** Anzeigename, damit die Auswahl ohne erneuten Katalogzugriff darstellbar ist. */
   name: string;
 }
+
+/** Ein hochgeladenes Foto des Raums. */
+export interface RoomPhoto {
+  id: string;
+  dataUrl: string;
+}
+
+/**
+ * Höchstzahl an Fotos desselben Raums. Eines genügt für die Generierung.
+ *
+ * VGGT rekonstruiert Maße und Wände aus mehreren Blickwinkeln deutlich genauer
+ * als aus einem; das Backend nimmt bis zu drei. Das Hauptfoto ist das, in das
+ * die Möbel eingesetzt werden — die anderen dienen nur der Rekonstruktion.
+ */
+export const MAX_ROOM_PHOTOS = 3;
 
 export interface GeneratedResult {
   id: string;

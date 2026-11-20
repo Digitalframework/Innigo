@@ -11,15 +11,42 @@ import {
   GenerationCount,
   RoomType,
   StyleType,
+  isFurnitureMoved,
 } from './models';
 
 /** Was für eine Generierung an generation-backend-python geht. */
 export interface GenerationRequest {
-  /** Hochgeladenes Raumfoto als Data-URL. */
-  roomImage: string;
+  /**
+   * Fotos desselben Raums als Data-URLs, Hauptfoto zuerst. Alle gehen an VGGT;
+   * in das erste werden die Möbel eingesetzt.
+   */
+  roomImages: string[];
   /** Katalog-Bild-IDs aus generation-backend — mindestens eine. */
   imageIds: number[];
   prompt: string;
+  /**
+   * Position je Katalog-Möbel (gleiche Reihenfolge wie `imageIds`) und was es
+   * ersetzt. Geht als JSON-Feld `edits` an `/generate`.
+   */
+  edits?: FurnitureEdit[];
+}
+
+/** Ein Möbel-Austausch für das Backend — Koordinaten normiert auf 0–1. */
+/**
+ * Eine Platzierung: ein Katalog-Möbel an einer Position, als Ersatz für ein
+ * markiertes Möbelstück. Beliebig viele, auch mehrfach dasselbe Katalog-Möbel.
+ * Koordinaten normiert auf 0–1, bezogen auf das Hauptfoto (`roomImages[0]`).
+ */
+export interface FurnitureEdit {
+  /** Welches Katalog-Möbel hier steht — eine der `imageIds`. */
+  image_id: number;
+  /**
+   * Wo das neue Möbel auf dem Boden steht: Mitte der Unterkante der
+   * (verschobenen) Auswahl. Unverschoben = an Ort und Stelle ersetzen.
+   */
+  position: [number, number];
+  /** Umriss des alten Möbelstücks — wird vor dem Einsetzen entfernt. */
+  remove: [number, number][][];
 }
 
 /** Fortschritt über alle Bilder eines Klicks auf „Generieren“. */
@@ -61,6 +88,10 @@ interface JobResponse {
 type JobStatus = JobResponse['status'];
 
 const POLL_INTERVAL_MS = 2500;
+/** Fehler, nach denen ein Bild neu versucht wird — vor allem das FLUX-Rate-Limit. */
+const RETRYABLE_CODES = new Set(['upstream_unavailable', 'generation_timeout']);
+/** Pausen vor dem 1., 2. und 3. neuen Versuch eines Bildes. */
+const RETRY_DELAYS_MS = [5_000, 10_000, 20_000];
 /** Länger als VGGT + FLUX im ungünstigsten Fall, inklusive Warteschlange. */
 const MAX_WAIT_MS = 10 * 60_000;
 
@@ -95,28 +126,32 @@ export class GenerationService {
       );
     }
 
-    const room = await (await fetch(request.roomImage)).blob();
+    const rooms = await Promise.all(
+      request.roomImages.map(async (dataUrl) => (await fetch(dataUrl)).blob()),
+    );
 
     // Nacheinander starten: Scheitert schon der erste (z. B. zu wenig Guthaben),
     // werden keine weiteren Jobs angelegt.
     const jobIds: string[] = [];
     for (let i = 0; i < count; i += 1) {
       try {
-        jobIds.push(await this.submit(request, room));
+        jobIds.push(await this.submit(request, rooms));
       } catch (err) {
         if (jobIds.length === 0) throw toGenerationError(err);
         break; // Die bereits gestarteten Bilder trotzdem abholen.
       }
     }
 
-    const states = new Map<string, JobStatus>(jobIds.map((id) => [id, 'queued']));
-    const report = () => onProgress?.(summarize(count, [...states.values()]));
+    // Ein Status je Bild, nicht je Job: ein wiederholtes Bild bekommt einen
+    // neuen Job, bleibt aber dasselbe Bild in der Fortschrittsanzeige.
+    const states: JobStatus[] = jobIds.map(() => 'queued');
+    const report = () => onProgress?.(summarize(count, states));
     report();
 
     const settled = await Promise.allSettled(
-      jobIds.map((id) =>
-        this.waitForJob(id, (status) => {
-          states.set(id, status);
+      jobIds.map((id, slot) =>
+        this.runWithRetry(id, request, rooms, (status) => {
+          states[slot] = status;
           report();
         }),
       ),
@@ -142,11 +177,42 @@ export class GenerationService {
     return { results, failures, balance };
   }
 
-  private async submit(request: GenerationRequest, room: Blob): Promise<string> {
+  /**
+   * Wartet auf einen Job und startet ihn bei vorübergehenden Fehlern neu.
+   *
+   * Mehrere Bilder laufen gleichzeitig, und die FLUX-API lehnt dann oft einzelne
+   * Anfragen ab („Rate limited by the FLUX API“, Code `upstream_unavailable`).
+   * Ein gescheiterter Job kostet nichts — abgebucht wird erst nach dem Bild —,
+   * also wird er nach einer kurzen, wachsenden Pause einfach neu eingereicht.
+   */
+  private async runWithRetry(
+    jobId: string,
+    request: GenerationRequest,
+    rooms: Blob[],
+    onStatus: (status: JobStatus) => void,
+  ): Promise<{ result: GeneratedResult; balance: number | null }> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.waitForJob(jobId, onStatus);
+      } catch (err) {
+        const error = toGenerationError(err);
+        if (attempt >= RETRY_DELAYS_MS.length || !RETRYABLE_CODES.has(error.code ?? '')) {
+          throw error;
+        }
+        onStatus('queued');
+        await delay(RETRY_DELAYS_MS[attempt] + Math.random() * 1000);
+        jobId = await this.submit(request, rooms);
+      }
+    }
+  }
+
+  private async submit(request: GenerationRequest, rooms: Blob[]): Promise<string> {
     const form = new FormData();
     form.append('prompt', request.prompt);
     form.append('image_ids', JSON.stringify(request.imageIds));
-    form.append('rooms', room, 'room1.png');
+    if (request.edits?.length) form.append('edits', JSON.stringify(request.edits));
+    // Reihenfolge zählt: room1 ist die Ansicht, in die eingesetzt wird.
+    rooms.forEach((room, i) => form.append('rooms', room, `room${i + 1}.png`));
     const job = await firstValueFrom(this.http.post<JobResponse>(`${this.baseUrl}/generate`, form));
     return job.jobId;
   }
@@ -213,19 +279,78 @@ export function buildGenerationPrompt(input: {
 }): string {
   const parts: string[] = [];
   if (input.mode === 'redesign' && input.room && input.style) {
-    parts.push(`Redesign this ${ROOM_EN[input.room]} in a ${STYLE_EN[input.style]} interior style.`);
+    parts.push(
+      `Redesign this ${ROOM_EN[input.room]} in a ${STYLE_EN[input.style]} interior style.`,
+    );
   }
   if (input.mode === 'furniture' && input.furniture.length > 0) {
-    const swaps = input.furniture.map((item) =>
-      item.replaceMode === 'custom' && item.replacement.trim()
-        ? `replace the ${item.label} with ${item.replacement.trim()}`
-        : `replace the ${item.label} with a new ${item.label}`,
-    );
+    // Die Lage steht im Composite und in den `edits`; Richtungswörter wie
+    // „weiter rechts“ bezögen sich auf ein Möbelstück, das FLUX nicht mehr sieht.
+    const swaps = input.furniture.map((item) => {
+      const target =
+        item.replaceMode === 'custom' && item.replacement.trim()
+          ? item.replacement.trim()
+          : `a new ${item.label}`;
+      return isFurnitureMoved(item)
+        ? `remove the ${item.label}; ${target} stands at the new spot the user chose`
+        : `replace the ${item.label} with ${target} in the same spot`;
+    });
     parts.push(`In this room, ${swaps.join('; ')}. Keep everything else unchanged.`);
+    parts.push('Keep every catalogue piece exactly where it is placed.');
+  } else {
+    parts.push('Place the selected catalogue furniture naturally in the room.');
   }
-  parts.push('Place the selected catalogue furniture naturally in the room.');
   parts.push('Photorealistic interior photograph, natural lighting.');
   return parts.join(' ');
+}
+
+/**
+ * Jedes markierte Möbelstück des Hauptfotos wird eine Platzierung.
+ *
+ * Zuordnung zum Katalog: Ist genau ein Katalog-Möbel gewählt, ersetzt es alle
+ * markierten Möbel. Sonst gilt die Reihenfolge — das erste markierte bekommt
+ * das erste gewählte usw.; Markierungen ohne Gegenstück werden nicht gesendet
+ * (`unpairedFurnitureCount` erkennt das vorher).
+ */
+export function buildFurnitureEdits(
+  furniture: FurnitureItem[],
+  mainPhotoId: string | null,
+  imageIds: number[],
+): FurnitureEdit[] {
+  if (imageIds.length === 0) return [];
+  const n = (v: number) => Math.round(v * 10) / 1000; // % → 0–1, 4 Nachkommastellen
+  return markedOnPhoto(furniture, mainPhotoId)
+    .slice(0, imageIds.length === 1 ? undefined : imageIds.length)
+    .map((item, index) => {
+      const b = item.mask?.bounds ?? item.box;
+      const outline = item.mask?.polygons ?? [
+        [
+          { x: item.box.x, y: item.box.y },
+          { x: item.box.x + item.box.width, y: item.box.y },
+          { x: item.box.x + item.box.width, y: item.box.y + item.box.height },
+          { x: item.box.x, y: item.box.y + item.box.height },
+        ],
+      ];
+      return {
+        image_id: imageIds.length === 1 ? imageIds[0] : imageIds[index],
+        position: [n(b.x + item.offset.x + b.width / 2), n(b.y + item.offset.y + b.height)],
+        remove: outline.map((polygon) => polygon.map((p): [number, number] => [n(p.x), n(p.y)])),
+      };
+    });
+}
+
+/** Wie viele markierte Möbel kein Katalog-Möbel abbekommen (0 = alles zugeordnet). */
+export function unpairedFurnitureCount(
+  furniture: FurnitureItem[],
+  mainPhotoId: string | null,
+  catalogueCount: number,
+): number {
+  if (catalogueCount <= 1) return 0;
+  return Math.max(0, markedOnPhoto(furniture, mainPhotoId).length - catalogueCount);
+}
+
+function markedOnPhoto(furniture: FurnitureItem[], photoId: string | null): FurnitureItem[] {
+  return furniture.filter((item) => item.label.trim() && item.photoId === photoId);
 }
 
 // ---- Helpers ----

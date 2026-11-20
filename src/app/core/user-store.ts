@@ -88,6 +88,14 @@ export class UserStore {
 
   readonly plan = computed(() => PLANS.find((p) => p.id === this.planId())!);
 
+  /** Lokale Kontodaten verwerfen, z. B. nach dem Abmelden. */
+  reset(): void {
+    this.nameOverride.set(null);
+    this.avatarUrl.set(null);
+    this.address.set(null);
+    this.paymentMethod.set(null);
+  }
+
   setName(name: string): void {
     this.nameOverride.set(name);
   }

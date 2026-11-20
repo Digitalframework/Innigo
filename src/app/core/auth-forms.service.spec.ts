@@ -103,4 +103,15 @@ describe('AuthFormsService', () => {
     );
     await expect(result).rejects.toThrow('prüfe deine Angaben');
   });
+
+  it('logs out with a fresh CSRF token and session cookies', async () => {
+    const result = firstValueFrom(service.logout());
+    http.expectOne('/auth/login').flush(csrfForm);
+    const post = http.expectOne('/auth/logout');
+    expect(post.request.method).toBe('POST');
+    expect(post.request.withCredentials).toBe(true);
+    expect(post.request.body.get('_csrf')).toBe('test-csrf');
+    post.event(new HttpResponse({ body: '', url: 'http://localhost:4200/auth/login?logout' }));
+    await expect(result).resolves.toBeUndefined();
+  });
 });

@@ -1,0 +1,253 @@
+.close-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--rm-text-secondary);
+  cursor: pointer;
+  font-size: 16px;
+
+  &:hover {
+    color: var(--rm-text-primary);
+    background: var(--rm-bg-hover);
+  }
+}
+
+.step-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rm-text-secondary);
+  margin-bottom: 8px;
+}
+
+.modal-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--rm-accent);
+  margin-bottom: 8px;
+  padding-right: 40px;
+}
+
+.modal-subtitle {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--rm-text-secondary);
+  margin-bottom: 24px;
+}
+
+/* --- Schritt 1: ein Foto --- */
+.single-preview {
+  position: relative;
+  height: 180px;
+  margin-bottom: 20px;
+  border-radius: var(--rm-radius-lg);
+  border: 1px solid var(--rm-border);
+  background: var(--rm-bg-inset);
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.upload-card {
+  display: block;
+
+  ::ng-deep .ant-upload,
+  ::ng-deep .ant-upload-select {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  padding: 22px;
+  border-radius: var(--rm-radius-lg);
+  border: 1px solid var(--rm-border);
+  background: var(--rm-bg-inset);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--rm-accent);
+    background: var(--rm-bg-panel-raised);
+    transform: translateY(-1px);
+  }
+
+  &.recommended {
+    border-color: var(--rm-accent);
+  }
+}
+
+.option-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--rm-accent-bg);
+  color: var(--rm-accent);
+  font-size: 19px;
+  margin-bottom: 14px;
+}
+
+.option-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rm-accent);
+}
+
+.option-desc {
+  font-size: 13.5px;
+  color: var(--rm-text-secondary);
+  margin-bottom: 18px;
+}
+
+.option-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--rm-text-primary);
+}
+
+/* --- Schritt 1: mehrere Fotos --- */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.photo-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border-radius: var(--rm-radius-lg);
+  border: 2px solid var(--rm-border);
+  background: var(--rm-bg-inset);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  &:hover {
+    border-color: var(--rm-accent);
+    transform: translateY(-1px);
+  }
+
+  &.selected {
+    border-color: var(--rm-accent);
+    box-shadow: 0 0 0 3px var(--rm-accent-bg);
+  }
+
+  &.add {
+    border-style: dashed;
+    color: var(--rm-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+
+    nz-icon {
+      font-size: 20px;
+      color: var(--rm-accent);
+    }
+  }
+}
+
+.badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--rm-accent);
+  color: var(--rm-accent-contrast);
+  font-size: 11.5px;
+  font-weight: 700;
+
+  &.muted {
+    background: rgba(21, 22, 26, 0.85);
+    color: var(--rm-text-primary);
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 24px;
+  border-radius: 999px;
+  border: none;
+  background: var(--rm-accent);
+  color: var(--rm-accent-contrast);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--rm-accent-hover);
+  }
+}
