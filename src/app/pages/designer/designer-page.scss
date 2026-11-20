@@ -273,6 +273,13 @@ app-furniture-panel {
   pointer-events: none;
 }
 
+/* Bodenraster: deckungsgleich mit dem angezeigten Bild, klickt durch. */
+.grid-overlay {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+
 /* Ebene exakt über dem angezeigten Bild; Kinder positionieren sich in %. */
 .canvas-stage {
   position: absolute;
@@ -772,6 +779,24 @@ app-furniture-panel {
   cursor: pointer;
 
   &:hover {
+    border-color: var(--rm-accent);
+    color: var(--rm-accent);
+  }
+}
+
+.btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: var(--rm-border);
+  color: var(--rm-text-primary);
+}
+
+.btn-grid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &.active {
     border-color: var(--rm-accent);
     color: var(--rm-accent);
   }

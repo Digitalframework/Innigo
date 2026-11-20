@@ -493,6 +493,40 @@ export class DesignerPage {
     }
   }
 
+  // ---- Validieren: 80-cm-Bodenraster ----
+
+  /** Raster vom Backend holen; danach schaltet derselbe Platz auf Ein-/Ausblenden um. */
+  protected async validateRoom(): Promise<void> {
+    if (this.store.isValidating() || this.store.photos().length === 0) return;
+    this.store.isValidating.set(true);
+    try {
+      const grid = await this.generationService.validateRoom(
+        this.store.photosForGeneration(),
+        this.store.photoKey(),
+      );
+      this.store.setFloorGrid(grid);
+      const size = Math.round(grid.cellSizeM * 100);
+      this.message.success(
+        `Raster A1–${grid.lastCell} (${size} × ${size} cm). Wirken die Felder quadratisch ` +
+          'und laufen die Linien parallel zu den Wänden, ist der Raum richtig erkannt.',
+        { nzDuration: 6000 },
+      );
+      if (grid.alignedTo !== 'back wall') {
+        this.message.warning('Keine Rückwand erkannt — das Raster folgt der Kamerarichtung.');
+      }
+    } catch (err) {
+      this.message.error(
+        err instanceof GenerationError ? err.message : 'Die Prüfung ist fehlgeschlagen.',
+      );
+    } finally {
+      this.store.isValidating.set(false);
+    }
+  }
+
+  protected toggleFloorGrid(): void {
+    this.store.floorGridVisible.update((visible) => !visible);
+  }
+
   protected newUpload(): void {
     this.store.resetProject();
     this.photoSetupDone.set(false);

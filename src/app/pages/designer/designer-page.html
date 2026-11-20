@@ -94,6 +94,22 @@
           (load)="updateStage()"
         />
 
+        <!-- Bodenraster aus „Validieren“, deckungsgleich über dem Hauptfoto. -->
+        @if (store.floorGridVisible() && store.currentFloorGrid(); as grid) {
+          @if (stage(); as s) {
+            <img
+              class="grid-overlay"
+              [src]="grid.imageUrl"
+              alt="Bodenraster"
+              draggable="false"
+              [style.left.px]="s.left"
+              [style.top.px]="s.top"
+              [style.width.px]="s.width"
+              [style.height.px]="s.height"
+            />
+          }
+        }
+
         <!-- Ebene in Bildgröße: alle Koordinaten darin sind % des Bildes. -->
         @if (store.mode() === 'furniture' && stage(); as s) {
           <div
@@ -339,6 +355,30 @@
         <div class="generate-actions">
           @if (store.results().length > 0) {
             <button type="button" class="btn-ghost" (click)="newUpload()">Neues Bild</button>
+          } @else if (store.currentFloorGrid(); as grid) {
+            <button
+              type="button"
+              class="btn-ghost btn-grid"
+              [class.active]="store.floorGridVisible()"
+              [attr.aria-pressed]="store.floorGridVisible()"
+              nz-tooltip
+              [nzTooltipTitle]="'Raster A1–' + grid.lastCell + ', Felder ' + (grid.cellSizeM * 100) + ' × ' + (grid.cellSizeM * 100) + ' cm'"
+              (click)="toggleFloorGrid()"
+            >
+              <nz-icon nzType="border-outer" nzTheme="outline" />
+              {{ store.floorGridVisible() ? 'Raster ausblenden' : 'Raster anzeigen' }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn-ghost"
+              [disabled]="store.photos().length === 0 || store.isValidating()"
+              nz-tooltip
+              nzTooltipTitle="Legt ein 80-cm-Raster auf den Boden — prüft, ob der Raum richtig erkannt wurde. Kostet keine Tokens."
+              (click)="validateRoom()"
+            >
+              {{ store.isValidating() ? 'Prüfe Raum…' : 'Validieren' }}
+            </button>
           }
           <button
             type="button"

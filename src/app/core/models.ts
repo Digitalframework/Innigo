@@ -118,3 +118,23 @@ export interface GeneratedResult {
 }
 
 export type GenerationCount = 1 | 2 | 3 | 4;
+
+/**
+ * Ergebnis von „Validieren“: das 80-cm-Bodenraster als transparentes PNG in
+ * Größe des Hauptfotos, wie generation-backend-python es aus der
+ * VGGT-Rekonstruktion berechnet. A1 ist vorne links, Buchstaben laufen nach
+ * rechts, Zahlen zur Rückwand.
+ */
+export interface FloorGridOverlay {
+  /** Blob-URL des transparenten Raster-PNGs. */
+  imageUrl: string;
+  columns: number;
+  rows: number;
+  cellSizeM: number;
+  /** Letztes Feld hinten rechts, z. B. „F7“. */
+  lastCell: string;
+  /** `back wall` oder `camera` (keine Rückwand erkannt). */
+  alignedTo: string;
+  /** Fotos, für die das Raster gilt (Hauptfoto zuerst) — ändern sie sich, ist es veraltet. */
+  photoKey: string;
+}

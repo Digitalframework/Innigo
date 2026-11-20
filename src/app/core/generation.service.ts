@@ -6,6 +6,7 @@ import { GENERATION_API_BASE_URL, GENERATION_MODE } from './api-config';
 import { nextId } from './designer-store';
 import {
   DesignMode,
+  FloorGridOverlay,
   FurnitureItem,
   GeneratedResult,
   GenerationCount,
@@ -206,6 +207,44 @@ export class GenerationService {
     }
   }
 
+  /**
+   * „Validieren“: das 80-cm-Bodenraster für das Hauptfoto, ohne FLUX und ohne
+   * Tokens. Dieselben Fotos wie bei der Generierung, damit das Raster genau die
+   * Rekonstruktion zeigt, die eine Generierung verwenden würde.
+   */
+  async validateRoom(roomImages: string[], photoKey: string): Promise<FloorGridOverlay> {
+    if (this.mode === 'mock') {
+      throw new GenerationError('Das Raster braucht das echte Backend (GENERATION_MODE = api).');
+    }
+    if (roomImages.length === 0) {
+      throw new GenerationError('Bitte lade zuerst ein Foto des Raums hoch.');
+    }
+    const form = new FormData();
+    const rooms = await Promise.all(roomImages.map(async (url) => (await fetch(url)).blob()));
+    rooms.forEach((room, i) => form.append('rooms', room, `room${i + 1}.png`));
+
+    try {
+      const response = await firstValueFrom(
+        this.http.post(`${this.baseUrl}/generate/grid`, form, {
+          observe: 'response',
+          responseType: 'blob',
+        }),
+      );
+      const header = (name: string) => response.headers.get(name) ?? '';
+      return {
+        imageUrl: URL.createObjectURL(response.body as Blob),
+        columns: Number(header('X-Grid-Columns')) || 0,
+        rows: Number(header('X-Grid-Rows')) || 0,
+        cellSizeM: Number(header('X-Grid-Cell-Size-M')) || 0.8,
+        lastCell: header('X-Grid-Last-Cell'),
+        alignedTo: header('X-Grid-Aligned-To'),
+        photoKey,
+      };
+    } catch (err) {
+      throw toGenerationError(await withJsonBody(err));
+    }
+  }
+
   private async submit(request: GenerationRequest, rooms: Blob[]): Promise<string> {
     const form = new FormData();
     form.append('prompt', request.prompt);
@@ -398,6 +437,23 @@ function toGenerationError(err: unknown): GenerationError {
     return new GenerationError(messageFor(body?.error, body?.message), body?.error);
   }
   return new GenerationError('Die Generierung ist fehlgeschlagen.');
+}
+
+/** Mit `responseType: 'blob'` kommt auch die JSON-Fehlermeldung als Blob — auspacken. */
+async function withJsonBody(err: unknown): Promise<unknown> {
+  if (!(err instanceof HttpErrorResponse) || !(err.error instanceof Blob)) return err;
+  try {
+    const body = JSON.parse(await err.error.text());
+    return new HttpErrorResponse({
+      error: body,
+      headers: err.headers,
+      status: err.status,
+      statusText: err.statusText,
+      url: err.url ?? undefined,
+    });
+  } catch {
+    return err;
+  }
 }
 
 function delay(ms: number): Promise<void> {

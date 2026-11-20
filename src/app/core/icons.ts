@@ -1,6 +1,7 @@
 import {
   AppstoreOutline,
   ArrowRightOutline,
+  BorderOuterOutline,
   CameraOutline,
   CaretRightOutline,
   CheckCircleFill,
@@ -41,6 +42,7 @@ import type { IconDefinition } from '@ant-design/icons-angular';
 export const INNIGO_ICONS: IconDefinition[] = [
   AppstoreOutline,
   ArrowRightOutline,
+  BorderOuterOutline,
   CameraOutline,
   CaretRightOutline,
   CheckCircleFill,

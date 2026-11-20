@@ -3,6 +3,7 @@ import {
   CatalogSelection,
   DesignMode,
   FurnitureItem,
+  FloorGridOverlay,
   FurnitureMask,
   GeneratedResult,
   GenerationCount,
@@ -59,6 +60,18 @@ export class DesignerStore {
   readonly generationCount = signal<GenerationCount>(1);
   readonly isGenerating = signal(false);
   readonly results = signal<GeneratedResult[]>([]);
+
+  /** Bodenraster aus „Validieren“ — gilt nur für die Fotos, aus denen es berechnet wurde. */
+  readonly floorGrid = signal<FloorGridOverlay | null>(null);
+  readonly floorGridVisible = signal(false);
+  readonly isValidating = signal(false);
+  /** Schlüssel der aktuellen Fotoauswahl, Hauptfoto zuerst. */
+  readonly photoKey = computed(() => this.photoIdsForGeneration().join('|'));
+  /** Das Raster, wenn es zu den aktuellen Fotos passt; sonst `null`. */
+  readonly currentFloorGrid = computed(() => {
+    const grid = this.floorGrid();
+    return grid && grid.photoKey === this.photoKey() ? grid : null;
+  });
   /** Im Möbel-Panel angeklickte Katalogkacheln. */
   readonly catalogSelection = signal<CatalogSelection[]>([]);
 
@@ -165,6 +178,14 @@ export class DesignerStore {
     return this.catalogSelection().some((entry) => entry.itemId === itemId);
   }
 
+  /** Neues Raster übernehmen (altes Blob freigeben) und gleich anzeigen. */
+  setFloorGrid(grid: FloorGridOverlay | null): void {
+    const previous = this.floorGrid();
+    if (previous && previous.imageUrl !== grid?.imageUrl) URL.revokeObjectURL(previous.imageUrl);
+    this.floorGrid.set(grid);
+    this.floorGridVisible.set(grid !== null);
+  }
+
   setGenerationCount(count: GenerationCount): void {
     this.generationCount.set(count);
   }
@@ -179,5 +200,7 @@ export class DesignerStore {
     this.results.set([]);
     this.catalogSelection.set([]);
     this.isGenerating.set(false);
+    this.setFloorGrid(null);
+    this.isValidating.set(false);
   }
 }
