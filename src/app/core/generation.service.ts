@@ -22,6 +22,8 @@ export interface GenerationRequest {
    * in das erste werden die Möbel eingesetzt.
    */
   roomImages: string[];
+  designMode?: DesignMode | 'cleanup' | null;
+  cleanupContext?: DesignMode | null;
   /** Katalog-Bild-IDs aus generation-backend — mindestens eine. */
   imageIds: number[];
   prompt: string;
@@ -119,7 +121,7 @@ export class GenerationService {
   ): Promise<GenerationOutcome> {
     if (this.mode === 'mock') return mockGenerate(count);
 
-    if (request.imageIds.length === 0) {
+    if (request.designMode !== 'cleanup' && request.imageIds.length === 0) {
       throw new GenerationError(
         'Bitte wähle im Möbel-Panel mindestens ein Möbelstück aus dem Katalog aus — ' +
           'es wird in deinen Raum eingesetzt.',
@@ -247,6 +249,8 @@ export class GenerationService {
 
   private async submit(request: GenerationRequest, rooms: Blob[]): Promise<string> {
     const form = new FormData();
+    if (request.cleanupContext) form.append('cleanup_context', request.cleanupContext);
+    if (request.designMode) form.append('design_mode', request.designMode);
     form.append('prompt', request.prompt);
     form.append('image_ids', JSON.stringify(request.imageIds));
     if (request.edits?.length) form.append('edits', JSON.stringify(request.edits));
@@ -334,7 +338,10 @@ export function buildGenerationPrompt(input: {
         ? `remove the ${item.label}; ${target} stands at the new spot the user chose`
         : `replace the ${item.label} with ${target} in the same spot`;
     });
-    parts.push(`In this room, ${swaps.join('; ')}. Keep everything else unchanged.`);
+    parts.push(
+      `In this room, ${swaps.join('; ')}. Keep everything else unchanged except for the explicitly requested room cleanup and furniture replacement. ` +
+        'Preserve all existing furniture and equipment not designated for replacement, while removing small loose clutter.',
+    );
     parts.push('Keep every catalogue piece exactly where it is placed.');
   } else {
     parts.push('Place the selected catalogue furniture naturally in the room.');

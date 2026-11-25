@@ -11,7 +11,7 @@ function withBearer<T>(req: HttpRequest<T>, token: string): HttpRequest<T> {
 
 /**
  * Hängt das JWT von AuthAndSecurity an alle Backend-Requests
- * (generation-backend und generation-backend-python).
+ * (generation-backend, generation-backend-python und `/tokens/**` von AuthAndSecurity).
  *
  * Der Token-Endpunkt selbst wird ausgenommen — er authentifiziert sich über
  * das Session-Cookie und würde sonst eine Endlosschleife auslösen.
@@ -22,8 +22,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authBaseUrl = inject(AUTH_BASE_URL);
   const auth = inject(AuthService);
 
-  const isBackend = req.url.startsWith(apiBaseUrl) || req.url.startsWith(generationBaseUrl);
-  if (!isBackend || req.url.startsWith(`${authBaseUrl}/token`)) {
+  // `/tokens/**` von AuthAndSecurity ist zustandslos und will das JWT, kein Session-Cookie.
+  const isBackend =
+    req.url.startsWith(apiBaseUrl) ||
+    req.url.startsWith(generationBaseUrl) ||
+    req.url.startsWith(`${authBaseUrl}/tokens/`);
+  // Genau der Token-Endpunkt, nicht alles, was mit `/token` beginnt — sonst fiele
+  // `/tokens/balance` mit darunter und ginge ohne JWT raus (401).
+  const tokenEndpoint = `${authBaseUrl}/token`;
+  const isTokenEndpoint = req.url === tokenEndpoint || req.url.startsWith(`${tokenEndpoint}?`);
+  if (!isBackend || isTokenEndpoint) {
     return next(req);
   }
 

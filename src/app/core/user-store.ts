@@ -1,4 +1,8 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+import { AUTH_BASE_URL } from './api-config';
 import { AuthService } from './auth.service';
 
 export type PlanId = 'free' | 'premium' | 'business';
@@ -11,7 +15,11 @@ export interface Plan {
   features: string[];
 }
 
+/** Paketnamen aus `TokenPack` in AuthAndSecurity — nur der Name wird gesendet, nie ein Preis. */
+export type TokenPackId = 'SMALL' | 'MEDIUM' | 'LARGE';
+
 export interface TokenPackage {
+  pack: TokenPackId;
   tokens: number;
   priceLabel: string;
   highlight?: boolean;
@@ -54,16 +62,29 @@ export const PLANS: Plan[] = [
   },
 ];
 
+/**
+ * Spiegel von `TokenPack` in AuthAndSecurity. Was PayPal tatsächlich berechnet,
+ * entscheidet allein der Server anhand des Paketnamens — bei Preisänderungen dort
+ * auch hier anpassen, sonst zeigt die Seite einen anderen Preis als PayPal.
+ */
 export const TOKEN_PACKAGES: TokenPackage[] = [
-  { tokens: 100, priceLabel: '4,99 €' },
-  { tokens: 500, priceLabel: '19,99 €', highlight: true },
-  { tokens: 1000, priceLabel: '34,99 €' },
-  { tokens: 2000, priceLabel: '59,99 €' },
+  { pack: 'SMALL', tokens: 100, priceLabel: '4,99 €' },
+  { pack: 'MEDIUM', tokens: 500, priceLabel: '19,99 €', highlight: true },
+  { pack: 'LARGE', tokens: 1200, priceLabel: '39,99 €' },
 ];
 
 @Injectable({ providedIn: 'root' })
 export class UserStore {
   private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly authBaseUrl = inject(AUTH_BASE_URL);
+
+  constructor() {
+    // Echtes Guthaben laden, sobald jemand angemeldet ist.
+    effect(() => {
+      if (this.auth.isAuthenticated()) void this.refreshBalance();
+    });
+  }
 
   /** E-Mail des angemeldeten Kontos (aus dem Token). */
   readonly email = computed(() => this.auth.email() ?? '');
@@ -84,7 +105,8 @@ export class UserStore {
   readonly paymentMethod = signal<PaymentMethod | null>(null);
 
   readonly planId = signal<PlanId>('free');
-  readonly tokens = signal(175);
+  /** Token-Guthaben aus `app_user.token_balance` in AuthAndSecurity. */
+  readonly tokens = signal(0);
 
   readonly plan = computed(() => PLANS.find((p) => p.id === this.planId())!);
 
@@ -104,14 +126,23 @@ export class UserStore {
     this.avatarUrl.set(dataUrl);
   }
 
-  buyTokens(amount: number): void {
-    this.tokens.update((t) => t + amount);
-  }
-
-  spendTokens(amount: number): boolean {
-    if (this.tokens() < amount) return false;
-    this.tokens.update((t) => t - amount);
-    return true;
+  /**
+   * Guthaben neu von AuthAndSecurity lesen (`GET /api/tokens/balance`, mit JWT).
+   * Fehler lassen den angezeigten Wert stehen — er ist nur Anzeige, abgebucht und
+   * geprüft wird ausschließlich im Backend.
+   */
+  async refreshBalance(): Promise<void> {
+    try {
+      const body = await firstValueFrom(
+        this.http.get<{ tokenBalance?: number; balance?: number }>(
+          `${this.authBaseUrl}/tokens/balance`,
+        ),
+      );
+      const balance = body.tokenBalance ?? body.balance;
+      if (typeof balance === 'number') this.tokens.set(balance);
+    } catch {
+      // bewusst still, siehe oben
+    }
   }
 
   upgradePlan(id: PlanId): void {

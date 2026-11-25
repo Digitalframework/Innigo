@@ -57,7 +57,11 @@ export class AuthFormsService {
     return this.submit('/login', '/logout', {}).pipe(map(() => undefined));
   }
 
-  private submit(page: string, action: string, values: Record<string, string>) {
+  /**
+   * CSRF-Wert der aktuellen Session, gelesen aus dem Formular einer Spring-Seite.
+   * Auch für echte Formular-Submits außerhalb von Angular (PayPal-Checkout).
+   */
+  csrfToken(page = '/login') {
     return this.http
       .get(`${this.base}${page}`, { responseType: 'text', withCredentials: true })
       .pipe(
@@ -68,8 +72,15 @@ export class AuthFormsService {
             throw new AuthFormError(
               'Die Anmeldung konnte nicht vorbereitet werden. Bitte versuche es erneut.',
             );
-          return new HttpParams({ fromObject: { ...values, _csrf: csrf } });
+          return csrf;
         }),
+      );
+  }
+
+  private submit(page: string, action: string, values: Record<string, string>) {
+    return this.csrfToken(page)
+      .pipe(
+        map((csrf) => new HttpParams({ fromObject: { ...values, _csrf: csrf } })),
         switchMap((body) =>
           this.http.post(`${this.base}${action}`, body, {
             responseType: 'text',

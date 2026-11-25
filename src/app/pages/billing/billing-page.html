@@ -15,7 +15,7 @@
   <section class="section">
     <h2 class="section-title">Token-Pakete</h2>
     <div class="token-grid">
-      @for (pkg of tokenPackages; track pkg.tokens) {
+      @for (pkg of tokenPackages; track pkg.pack) {
         <div class="token-card" [class.highlight]="pkg.highlight">
           @if (pkg.highlight) {
             <span class="badge">Beliebt</span>
@@ -24,8 +24,13 @@
           <p class="token-amount">{{ pkg.tokens }}</p>
           <p class="token-unit">Token</p>
           <p class="token-price">{{ pkg.priceLabel }}</p>
-          <button type="button" class="btn-primary full-width" (click)="buyTokens(pkg.tokens)">
-            Kaufen
+          <button
+            type="button"
+            class="btn-primary full-width"
+            [disabled]="startingPack() !== null"
+            (click)="buyTokens(pkg)"
+          >
+            {{ startingPack() === pkg.pack ? 'Weiter zu PayPal …' : 'Mit PayPal kaufen' }}
           </button>
         </div>
       }

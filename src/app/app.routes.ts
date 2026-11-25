@@ -52,6 +52,23 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/billing/billing-page').then((m) => m.BillingPage),
         title: 'Innigo — Guthaben & Tarife',
       },
+      {
+        // Rücksprung von PayPal; die URLs baut AuthAndSecurity (PaypalService).
+        path: 'paypal/success',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./pages/paypal-return/paypal-return-page').then((m) => m.PaypalReturnPage),
+        data: { outcome: 'success' },
+        title: 'Innigo — Zahlung',
+      },
+      {
+        path: 'paypal/cancel',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./pages/paypal-return/paypal-return-page').then((m) => m.PaypalReturnPage),
+        data: { outcome: 'cancel' },
+        title: 'Innigo — Zahlung',
+      },
     ],
   },
   { path: '**', redirectTo: '' },

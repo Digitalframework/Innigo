@@ -96,7 +96,10 @@ export class DesignerStore {
   readonly canGenerate = computed(() => {
     if (this.photos().length === 0) return false;
     if (this.mode() === 'redesign') return !!this.room() && !!this.style();
-    if (this.mode() === 'furniture') return this.furniture().length > 0;
+    if (this.mode() === 'furniture') {
+      return this.furniture().length > 0 ||
+        (!!this.mainPhoto()?.cleaned && this.selectedFurnitureImageIds().length > 0);
+    }
     return false;
   });
 
@@ -107,6 +110,17 @@ export class DesignerStore {
     this.photos.update((list) => [...list, photo]);
     if (!this.mainPhotoId()) this.mainPhotoId.set(photo.id);
     this.results.set([]);
+    return true;
+  }
+
+  replaceWithCleanedPhoto(id: string, dataUrl: string): boolean {
+    if (!this.photos().some(photo => photo.id === id)) return false;
+    const cleaned = { id: nextId('photo'), dataUrl, cleaned: true };
+    const wasMain = this.mainPhoto()?.id === id;
+    this.photos.update(photos => photos.map(photo => photo.id === id ? cleaned : photo));
+    if (wasMain) this.mainPhotoId.set(cleaned.id);
+    this.furniture.update(items => items.filter(item => item.photoId !== id));
+    this.setFloorGrid(null);
     return true;
   }
 

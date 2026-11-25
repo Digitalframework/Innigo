@@ -15,6 +15,7 @@ import {
 } from '../../core/generation.service';
 import { SegmentationService } from '../../core/segmentation.service';
 import { UserStore } from '../../core/user-store';
+import { AuthService } from '../../core/auth.service';
 import {
   BoundingBox,
   FurnitureItem,
@@ -61,6 +62,10 @@ export class DesignerPage {
   private readonly message = inject(NzMessageService);
   private readonly userStore = inject(UserStore);
   private readonly segmentation = inject(SegmentationService);
+  private readonly auth = inject(AuthService);
+
+  /** „Validieren“ (Bodenraster) ist ein Admin-Werkzeug. Nur UI — das Backend prüft selbst. */
+  protected readonly isAdmin = computed(() => this.auth.roles().includes('ADMIN'));
 
   /** Statuszeile im Lade-Overlay, z. B. „1 von 2 fertig · 1 in Arbeit“. */
   protected readonly generationStatus = signal<string | null>(null);
@@ -434,17 +439,17 @@ export class DesignerPage {
     this.store.setGenerationCount(count);
   }
 
-  protected async generate(): Promise<void> {
+  protected async generate(cleanup = false): Promise<void> {
     const roomImages = this.store.photosForGeneration();
-    if (!this.store.canGenerate() || this.store.isGenerating()) return;
-    const count = this.store.generationCount();
+    if (!roomImages.length || (!cleanup && !this.store.canGenerate()) || this.store.isGenerating()) return;
+    const count = cleanup ? 1 : this.store.generationCount();
 
     // Ein gewähltes Katalog-Möbel ersetzt alle markierten; mehrere werden der
     // Reihe nach zugeordnet (1. markiertes ↔ 1. gewähltes).
     const imageIds = this.store.selectedFurnitureImageIds();
     const mainPhotoId = this.store.mainPhoto()?.id ?? null;
     const unpaired = unpairedFurnitureCount(this.store.furniture(), mainPhotoId, imageIds.length);
-    if (this.store.mode() === 'furniture' && unpaired > 0) {
+    if (!cleanup && this.store.mode() === 'furniture' && unpaired > 0) {
       this.message.warning(
         `${unpaired} markierte(s) Möbelstück(e) ohne Katalog-Möbel. Wähle eines für alle ` +
           'oder eines je markiertem Möbelstück (in derselben Reihenfolge).',
@@ -457,22 +462,39 @@ export class DesignerPage {
     try {
       const outcome = await this.generationService.generate(
         {
-          roomImages,
-          imageIds,
-          prompt: buildGenerationPrompt({
+          roomImages: cleanup ? roomImages.slice(0, 1) : roomImages,
+          imageIds: cleanup ? [] : imageIds,
+          cleanupContext: cleanup ? this.store.mode() : undefined,
+          designMode: cleanup ? 'cleanup' : this.store.mode(),
+          prompt: cleanup ? '' : buildGenerationPrompt({
             mode: this.store.mode(),
             room: this.store.room(),
             style: this.store.style(),
             furniture: this.store.furniture(),
           }),
           edits:
-            this.store.mode() === 'furniture'
+            !cleanup && this.store.mode() === 'furniture'
               ? buildFurnitureEdits(this.store.furniture(), mainPhotoId, imageIds)
               : undefined,
         },
         count,
         (progress) => this.generationStatus.set(describeProgress(progress)),
       );
+      if (cleanup && mainPhotoId) {
+        if (outcome.balance !== null) this.userStore.tokens.set(outcome.balance);
+        try {
+          const url = outcome.results[0].imageUrl;
+          const dataUrl = url.startsWith('blob:') ? await photoDataUrl(url) : url;
+          if (this.store.replaceWithCleanedPhoto(mainPhotoId, dataUrl)) {
+            revokeBlobUrls(this.store.results());
+            this.store.results.set([]);
+            this.message.success('Raum geleert. Du kannst jetzt Möbel auswählen und generieren.');
+          }
+        } finally {
+          revokeBlobUrls(outcome.results);
+        }
+        return;
+      }
       revokeBlobUrls(this.store.results());
       this.store.results.set(outcome.results);
       if (outcome.balance !== null) this.userStore.tokens.set(outcome.balance);
@@ -539,6 +561,16 @@ export class DesignerPage {
     this.selectToolActive.set(false);
     this.message.info('Projekt zurückgesetzt.');
   }
+}
+
+async function photoDataUrl(url: string): Promise<string> {
+  const blob = await (await fetch(url)).blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
 function describeProgress(p: GenerationProgress): string {

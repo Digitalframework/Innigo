@@ -99,6 +99,7 @@ export interface CatalogSelection {
 
 /** Ein hochgeladenes Foto des Raums. */
 export interface RoomPhoto {
+  cleaned?: boolean;
   id: string;
   dataUrl: string;
 }
