@@ -1,3 +1,5 @@
+import { PhotoMeta } from './photo-meta';
+
 export type DesignMode = 'redesign' | 'furniture';
 
 export const ROOM_TYPES = [
@@ -102,6 +104,8 @@ export interface RoomPhoto {
   cleaned?: boolean;
   id: string;
   dataUrl: string;
+  /** Kameradaten aus dem Originalfoto (Brennweite usw.), siehe photo-meta.ts. */
+  meta?: PhotoMeta | null;
 }
 
 /**

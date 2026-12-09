@@ -463,6 +463,7 @@ export class DesignerPage {
       const outcome = await this.generationService.generate(
         {
           roomImages: cleanup ? roomImages.slice(0, 1) : roomImages,
+          roomMeta: this.store.photoMetaForGeneration(),
           imageIds: cleanup ? [] : imageIds,
           cleanupContext: cleanup ? this.store.mode() : undefined,
           designMode: cleanup ? 'cleanup' : this.store.mode(),
@@ -525,6 +526,7 @@ export class DesignerPage {
       const grid = await this.generationService.validateRoom(
         this.store.photosForGeneration(),
         this.store.photoKey(),
+        this.store.photoMetaForGeneration(),
       );
       this.store.setFloorGrid(grid);
       const size = Math.round(grid.cellSizeM * 100);

@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { GENERATION_API_BASE_URL, GENERATION_MODE } from './api-config';
 import { nextId } from './designer-store';
+import { PhotoMeta } from './photo-meta';
 import {
   DesignMode,
   FloorGridOverlay,
@@ -22,6 +23,8 @@ export interface GenerationRequest {
    * in das erste werden die Möbel eingesetzt.
    */
   roomImages: string[];
+  /** Kameradaten je Foto, gleiche Reihenfolge wie `roomImages` (Brennweite für VGGT). */
+  roomMeta?: (PhotoMeta | null)[];
   designMode?: DesignMode | 'cleanup' | null;
   cleanupContext?: DesignMode | null;
   /** Katalog-Bild-IDs aus generation-backend — mindestens eine. */
@@ -214,7 +217,11 @@ export class GenerationService {
    * Tokens. Dieselben Fotos wie bei der Generierung, damit das Raster genau die
    * Rekonstruktion zeigt, die eine Generierung verwenden würde.
    */
-  async validateRoom(roomImages: string[], photoKey: string): Promise<FloorGridOverlay> {
+  async validateRoom(
+    roomImages: string[],
+    photoKey: string,
+    roomMeta: (PhotoMeta | null)[] = [],
+  ): Promise<FloorGridOverlay> {
     if (this.mode === 'mock') {
       throw new GenerationError('Das Raster braucht das echte Backend (GENERATION_MODE = api).');
     }
@@ -224,6 +231,7 @@ export class GenerationService {
     const form = new FormData();
     const rooms = await Promise.all(roomImages.map(async (url) => (await fetch(url)).blob()));
     rooms.forEach((room, i) => form.append('rooms', room, `room${i + 1}.png`));
+    appendRoomMeta(form, roomMeta);
 
     try {
       const response = await firstValueFrom(
@@ -256,6 +264,7 @@ export class GenerationService {
     if (request.edits?.length) form.append('edits', JSON.stringify(request.edits));
     // Reihenfolge zählt: room1 ist die Ansicht, in die eingesetzt wird.
     rooms.forEach((room, i) => form.append('rooms', room, `room${i + 1}.png`));
+    appendRoomMeta(form, request.roomMeta?.slice(0, rooms.length) ?? []);
     const job = await firstValueFrom(this.http.post<JobResponse>(`${this.baseUrl}/generate`, form));
     return job.jobId;
   }
@@ -491,4 +500,9 @@ function shuffle<T>(arr: readonly T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+/** `room_meta`: ein Eintrag je Foto (oder `null`), nur wenn irgendein Foto Kameradaten hat. */
+function appendRoomMeta(form: FormData, meta: (PhotoMeta | null)[]): void {
+  if (meta.some((m) => m)) form.append('room_meta', JSON.stringify(meta.map((m) => m ?? null)));
 }

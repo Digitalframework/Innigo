@@ -14,6 +14,7 @@ import {
   SegmentationState,
   StyleType,
 } from './models';
+import { readPhotoMeta } from './photo-meta';
 
 let uid = 0;
 export function nextId(prefix: string): string {
@@ -42,6 +43,11 @@ export class DesignerStore {
   readonly photosForGeneration = computed(() => {
     const main = this.mainPhoto();
     return main ? [main, ...this.otherPhotos()].map((p) => p.dataUrl) : [];
+  });
+  /** Kameradaten in derselben Reihenfolge wie `photosForGeneration`. */
+  readonly photoMetaForGeneration = computed(() => {
+    const main = this.mainPhoto();
+    return main ? [main, ...this.otherPhotos()].map((p) => p.meta ?? null) : [];
   });
   /** Foto-IDs in derselben Reihenfolge wie `photosForGeneration`. */
   readonly photoIdsForGeneration = computed(() => {
@@ -106,7 +112,7 @@ export class DesignerStore {
   /** Fügt ein Foto hinzu; das erste wird Hauptfoto. `false`, wenn schon drei da sind. */
   addPhoto(dataUrl: string): boolean {
     if (!this.canAddPhoto()) return false;
-    const photo: RoomPhoto = { id: nextId('photo'), dataUrl };
+    const photo: RoomPhoto = { id: nextId('photo'), dataUrl, meta: readPhotoMeta(dataUrl) };
     this.photos.update((list) => [...list, photo]);
     if (!this.mainPhotoId()) this.mainPhotoId.set(photo.id);
     this.results.set([]);
@@ -115,7 +121,9 @@ export class DesignerStore {
 
   replaceWithCleanedPhoto(id: string, dataUrl: string): boolean {
     if (!this.photos().some(photo => photo.id === id)) return false;
-    const cleaned = { id: nextId('photo'), dataUrl, cleaned: true };
+    // Das bereinigte Bild hat keine EXIF-Daten, stammt aber aus derselben Kamera.
+    const original = this.photos().find(photo => photo.id === id);
+    const cleaned = { id: nextId('photo'), dataUrl, cleaned: true, meta: original?.meta ?? null };
     const wasMain = this.mainPhoto()?.id === id;
     this.photos.update(photos => photos.map(photo => photo.id === id ? cleaned : photo));
     if (wasMain) this.mainPhotoId.set(cleaned.id);
