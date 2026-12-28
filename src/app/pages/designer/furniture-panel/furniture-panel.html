@@ -13,22 +13,36 @@
     } @else {
       <ul class="furniture-list">
         @for (item of store.furniture(); track item.id) {
-          <li class="furniture-list-item" (click)="edit(item)">
+          <li class="furniture-list-item">
             <nz-icon nzType="check" nzTheme="outline" class="check" />
             <span class="furniture-entry">
-              <span class="furniture-name">{{ item.label }}</span>
+              <span class="furniture-name">
+                @if (markedIndex(item) >= 0) {
+                  {{ markedIndex(item) + 1 }}. 
+                }{{ item.label }}
+              </span>
               <span class="furniture-replacement">
-                @if (item.replaceMode === 'custom') {
-                  → {{ item.replacement }}
+                @if (pairedSelection(item); as chosen) {
+                  → {{ chosen.name }}
                 } @else {
-                  → anderes {{ item.label }}
+                  <span class="missing">→ noch kein Möbel gewählt</span>
                 }
                 @if (item.offset.x !== 0 || item.offset.y !== 0) {
                   · verschoben
                 }
               </span>
             </span>
-            <nz-icon nzType="edit" nzTheme="outline" class="edit-icon" />
+            <!-- DEPRECATED: Stift öffnete den Markier-Dialog.
+            <nz-icon nzType="edit" nzTheme="outline" class="edit-icon" /> -->
+            <button
+              type="button"
+              class="remove-btn"
+              [attr.aria-label]="'Markierung ' + (markedIndex(item) + 1) + ' entfernen'"
+              title="Markierung entfernen"
+              (click)="remove(item)"
+            >
+              <nz-icon nzType="close" nzTheme="outline" />
+            </button>
           </li>
         }
       </ul>
@@ -43,7 +57,11 @@
         <nz-icon nzType="appstore" nzTheme="outline" /> Möbel
       </span>
       <span class="header-actions">
-        @if (store.catalogSelection().length > 0) {
+        @if (store.mode() === 'furniture' && store.markedForReplacement().length > 0) {
+          <span class="badge" [class.badge-warn]="!selectionComplete()">
+            {{ store.catalogSelection().length }} / {{ store.markedForReplacement().length }} gewählt
+          </span>
+        } @else if (store.catalogSelection().length > 0) {
           <span class="badge">{{ store.catalogSelection().length }} gewählt</span>
         }
         <button
@@ -102,9 +120,37 @@
       </button>
     }
 
+    @if (nextToChoose(); as next) {
+      <div class="choose-hint" role="status">
+        <nz-icon nzType="arrow-down" nzTheme="outline" class="choose-hint-icon" />
+        <span>
+          Wähle jetzt unten ein Möbel für
+          <strong>{{ next.index + 1 }}. {{ next.item.label }}</strong>
+          @if (store.markedForReplacement().length > 1) {
+            ({{ store.catalogSelection().length }} von {{ store.markedForReplacement().length }} gewählt)
+          }
+          — erst dann kannst du generieren.
+        </span>
+      </div>
+    } @else if (tooMany() > 0) {
+      <div class="choose-hint" role="status">
+        <nz-icon nzType="exclamation-circle" nzTheme="outline" class="choose-hint-icon" />
+        <span>
+          {{ tooMany() }} Möbel zu viel gewählt: je markiertem Möbelstück genau eines.
+          Entferne {{ tooMany() === 1 ? 'eines' : 'einige' }} aus der Auswahl.
+        </span>
+      </div>
+    }
+
     <p class="panel-text">
       @if (store.mode() === 'furniture') {
-        Passend zu den markierten Möbelstücken
+        @if (store.markedForReplacement().length > 1) {
+          Wähle für jedes markierte Möbelstück eines aus, in derselben Reihenfolge
+          ({{ store.markedForReplacement().length }} markiert,
+          {{ store.catalogSelection().length }} gewählt).
+        } @else {
+          Passend zu den markierten Möbelstücken
+        }
       } @else if (store.room()) {
         Passend zu <strong>{{ store.room() }}</strong>
         @if (store.style()) {

@@ -58,6 +58,13 @@ export class DesignerStore {
   readonly furnitureOnMainPhoto = computed(() =>
     this.furniture().filter((item) => item.photoId === this.mainPhoto()?.id),
   );
+  /**
+   * Markierte Möbel des Hauptfotos, die ersetzt werden — in Markier-Reihenfolge.
+   * Je markiertem Möbelstück wird genau ein Katalog-Möbel gewählt (1. ↔ 1. usw.).
+   */
+  readonly markedForReplacement = computed(() =>
+    this.furnitureOnMainPhoto().filter((item) => item.label.trim()),
+  );
 
   readonly mode = signal<DesignMode | null>(null);
   readonly room = signal<RoomType | null>(null);
@@ -103,8 +110,11 @@ export class DesignerStore {
     if (this.photos().length === 0) return false;
     if (this.mode() === 'redesign') return !!this.room() && !!this.style();
     if (this.mode() === 'furniture') {
-      return this.furniture().length > 0 ||
-        (!!this.mainPhoto()?.cleaned && this.selectedFurnitureImageIds().length > 0);
+      const marked = this.markedForReplacement().length;
+      const chosen = this.selectedFurnitureImageIds().length;
+      // Je markiertem Möbelstück genau ein Katalog-Möbel.
+      if (marked > 0) return chosen === marked;
+      return !!this.mainPhoto()?.cleaned && chosen > 0;
     }
     return false;
   });

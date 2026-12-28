@@ -30,7 +30,8 @@ import {
 
 import { ModeSelectModal } from './mode-select-modal/mode-select-modal';
 import { RoomStyleModal } from './room-style-modal/room-style-modal';
-import { FurnitureBoxModal, FurnitureDraft } from './furniture-box-modal/furniture-box-modal';
+// DEPRECATED: Markier-Dialog, siehe furniture-box-modal.ts — bei Bedarf wieder einbinden.
+// import { FurnitureBoxModal, FurnitureDraft } from './furniture-box-modal/furniture-box-modal';
 import { FurniturePanel } from './furniture-panel/furniture-panel';
 import { LoadingOverlay } from './loading-overlay/loading-overlay';
 import { PhotoSetupModal } from './photo-setup-modal/photo-setup-modal';
@@ -47,7 +48,7 @@ function clamp(value: number, min: number, max: number): number {
     NzTooltipModule,
     ModeSelectModal,
     RoomStyleModal,
-    FurnitureBoxModal,
+    // FurnitureBoxModal, // DEPRECATED, siehe oben
     FurniturePanel,
     LoadingOverlay,
     PhotoSetupModal,
@@ -78,11 +79,13 @@ export class DesignerPage {
   /** Ob der Fotodialog für dieses Projekt schon bestätigt wurde. */
   private readonly photoSetupDone = signal(false);
   protected readonly showRoomStyleModal = signal(false);
-  protected readonly showFurnitureModal = signal(false);
+  // DEPRECATED (Markier-Dialog): siehe furniture-box-modal.ts.
+  // protected readonly showFurnitureModal = signal(false);
   protected readonly selectToolActive = signal(false);
-  protected readonly editingFurnitureId = signal<string | null>(null);
-  /** Gerade gezogener Rahmen, dessen Dialog noch offen ist — Abbrechen verwirft ihn. */
-  private readonly newFurnitureId = signal<string | null>(null);
+  // DEPRECATED (Markier-Dialog): siehe furniture-box-modal.ts.
+  // protected readonly editingFurnitureId = signal<string | null>(null);
+  // /** Gerade gezogener Rahmen, dessen Dialog noch offen ist — Abbrechen verwirft ihn. */
+  // private readonly newFurnitureId = signal<string | null>(null);
 
   // ---- Bühne: exakt die Fläche des angezeigten Bildes ----
 
@@ -124,15 +127,21 @@ export class DesignerPage {
     };
   });
 
-  protected readonly editingDraft = computed<FurnitureDraft | null>(() => {
-    const id = this.editingFurnitureId();
-    // Ein neuer Rahmen öffnet den Dialog im Hinzufügen-Modus.
-    if (!id || id === this.newFurnitureId()) return null;
-    const item = this.store.furniture().find((f) => f.id === id);
-    return item
-      ? { label: item.label, replaceMode: item.replaceMode, replacement: item.replacement }
-      : null;
-  });
+  // DEPRECATED (Markier-Dialog): siehe furniture-box-modal.ts.
+  // protected readonly editingDraft = computed<FurnitureDraft | null>(() => {
+  //   const id = this.editingFurnitureId();
+  //   // Ein neuer Rahmen öffnet den Dialog im Hinzufügen-Modus.
+  //   if (!id || id === this.newFurnitureId()) return null;
+  //   const item = this.store.furniture().find((f) => f.id === id);
+  //   return item
+  //     ? { label: item.label, replaceMode: item.replaceMode, replacement: item.replacement }
+  //     : null;
+  // });
+
+  /** Nummer des markierten Möbelstücks (1, 2, …) — wie in der Liste im Panel. */
+  protected markedNumber(item: FurnitureItem): number {
+    return this.store.markedForReplacement().findIndex((entry) => entry.id === item.id) + 1;
+  }
 
   protected readonly maxPhotos = MAX_ROOM_PHOTOS;
 
@@ -297,14 +306,17 @@ export class DesignerPage {
     this.dragStart.set(null);
     this.dragCurrent.set(null);
     if (box && box.width > 2.5 && box.height > 2.5) {
-      // Sofort anlegen und erkennen lassen, während der Dialog offen ist —
-      // so steht die Auswahl meist schon, wenn er bestätigt wird.
-      const id = this.store.addFurniture({ label: '', replaceMode: 'same', replacement: '', box });
+      // Ohne Dialog: Rahmen anlegen und erkennen lassen. Womit ersetzt wird,
+      // wählt man im Möbel-Panel; der Name ist nur noch eine Anzeige.
+      const id = this.store.addFurniture({
+        label: 'Möbelstück', replaceMode: 'same', replacement: '', box,
+      });
       if (!id) return;
-      this.newFurnitureId.set(id);
-      this.editingFurnitureId.set(id);
-      this.showFurnitureModal.set(true);
       void this.segment(id);
+      // DEPRECATED (Markier-Dialog): siehe furniture-box-modal.ts.
+      // this.newFurnitureId.set(id);
+      // this.editingFurnitureId.set(id);
+      // this.showFurnitureModal.set(true);
     }
   }
 
@@ -333,11 +345,12 @@ export class DesignerPage {
     void this.segment(item.id);
   }
 
-  protected editFurniture(item: FurnitureItem): void {
-    if (this.movingId()) return;
-    this.editingFurnitureId.set(item.id);
-    this.showFurnitureModal.set(true);
-  }
+  // DEPRECATED (Markier-Dialog): siehe furniture-box-modal.ts.
+  // protected editFurniture(item: FurnitureItem): void {
+  //   if (this.movingId()) return;
+  //   this.editingFurnitureId.set(item.id);
+  //   this.showFurnitureModal.set(true);
+  // }
 
   /** X oben rechts am Rahmen. */
   protected deleteFurniture(item: FurnitureItem, event: Event): void {
@@ -407,31 +420,32 @@ export class DesignerPage {
     return `polygon(${polygon.map((p) => `${p.x.toFixed(2)}% ${p.y.toFixed(2)}%`).join(', ')})`;
   }
 
-  protected onFurnitureConfirmed(draft: FurnitureDraft): void {
-    const id = this.editingFurnitureId();
-    if (!id) return;
-    const isNew = this.newFurnitureId() === id;
-    this.store.updateFurniture(id, draft);
-    this.newFurnitureId.set(null);
-    this.message.success(isNew ? 'Möbelstück hinzugefügt.' : 'Möbelstück aktualisiert.');
-    this.closeFurnitureModal();
-  }
-
-  protected onFurnitureDeleted(): void {
-    const id = this.editingFurnitureId();
-    if (id) this.store.removeFurniture(id);
-    this.newFurnitureId.set(null);
-    this.closeFurnitureModal();
-  }
-
-  /** Abbrechen: ein gerade erst gezogener Rahmen wird verworfen. */
-  protected closeFurnitureModal(): void {
-    const newId = this.newFurnitureId();
-    if (newId) this.store.removeFurniture(newId);
-    this.newFurnitureId.set(null);
-    this.showFurnitureModal.set(false);
-    this.editingFurnitureId.set(null);
-  }
+  // DEPRECATED (Markier-Dialog): siehe furniture-box-modal.ts.
+  // protected onFurnitureConfirmed(draft: FurnitureDraft): void {
+  //   const id = this.editingFurnitureId();
+  //   if (!id) return;
+  //   const isNew = this.newFurnitureId() === id;
+  //   this.store.updateFurniture(id, draft);
+  //   this.newFurnitureId.set(null);
+  //   this.message.success(isNew ? 'Möbelstück hinzugefügt.' : 'Möbelstück aktualisiert.');
+  //   this.closeFurnitureModal();
+  // }
+  //
+  // protected onFurnitureDeleted(): void {
+  //   const id = this.editingFurnitureId();
+  //   if (id) this.store.removeFurniture(id);
+  //   this.newFurnitureId.set(null);
+  //   this.closeFurnitureModal();
+  // }
+  //
+  // /** Abbrechen: ein gerade erst gezogener Rahmen wird verworfen. */
+  // protected closeFurnitureModal(): void {
+  //   const newId = this.newFurnitureId();
+  //   if (newId) this.store.removeFurniture(newId);
+  //   this.newFurnitureId.set(null);
+  //   this.showFurnitureModal.set(false);
+  //   this.editingFurnitureId.set(null);
+  // }
 
   // ---- Generation ----
 
@@ -444,15 +458,15 @@ export class DesignerPage {
     if (!roomImages.length || (!cleanup && !this.store.canGenerate()) || this.store.isGenerating()) return;
     const count = cleanup ? 1 : this.store.generationCount();
 
-    // Ein gewähltes Katalog-Möbel ersetzt alle markierten; mehrere werden der
-    // Reihe nach zugeordnet (1. markiertes ↔ 1. gewähltes).
+    // Je markiertem Möbelstück ein Katalog-Möbel, der Reihe nach
+    // (1. markiertes ↔ 1. gewähltes).
     const imageIds = this.store.selectedFurnitureImageIds();
     const mainPhotoId = this.store.mainPhoto()?.id ?? null;
     const unpaired = unpairedFurnitureCount(this.store.furniture(), mainPhotoId, imageIds.length);
     if (!cleanup && this.store.mode() === 'furniture' && unpaired > 0) {
       this.message.warning(
-        `${unpaired} markierte(s) Möbelstück(e) ohne Katalog-Möbel. Wähle eines für alle ` +
-          'oder eines je markiertem Möbelstück (in derselben Reihenfolge).',
+        `${unpaired} markierte(s) Möbelstück(e) ohne Katalog-Möbel. Wähle je markiertem ` +
+          'Möbelstück eines aus (in derselben Reihenfolge).',
       );
       return;
     }
@@ -464,6 +478,7 @@ export class DesignerPage {
         {
           roomImages: cleanup ? roomImages.slice(0, 1) : roomImages,
           roomMeta: this.store.photoMetaForGeneration(),
+          roomAlreadyEmpty: !cleanup && !!this.store.mainPhoto()?.cleaned,
           imageIds: cleanup ? [] : imageIds,
           cleanupContext: cleanup ? this.store.mode() : undefined,
           designMode: cleanup ? 'cleanup' : this.store.mode(),
@@ -471,7 +486,8 @@ export class DesignerPage {
             mode: this.store.mode(),
             room: this.store.room(),
             style: this.store.style(),
-            furniture: this.store.furniture(),
+            furniture: this.store.markedForReplacement(),
+            selection: this.store.catalogSelection(),
           }),
           edits:
             !cleanup && this.store.mode() === 'furniture'

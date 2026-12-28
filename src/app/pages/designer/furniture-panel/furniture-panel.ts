@@ -14,7 +14,7 @@ import {
   FurnitureCatalogService,
 } from '../../../core/furniture-catalog';
 import { FurnitureImageApi, FurnitureImageResponse, roomFor } from '../../../core/furniture-image.api';
-import { FurnitureItem, RoomType } from '../../../core/models';
+import { CatalogSelection, FurnitureItem, RoomType } from '../../../core/models';
 
 /**
  * Fester Stil für die Katalogabfrage — die Stile des UI sind deutsch und haben
@@ -79,6 +79,7 @@ export class FurniturePanel {
   private readonly images = inject(FurnitureImageApi);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** @deprecated Öffnete den Markier-Dialog; wird nicht mehr ausgelöst. */
   readonly editRequested = output<FurnitureItem>();
 
   /** Geladene Kacheln je Kategorie; fehlender Eintrag = noch nicht abgefragt. */
@@ -342,10 +343,48 @@ export class FurniturePanel {
       // `selectedFurnitureImageIds` raus, statt eine erfundene ID zu liefern.
       imageId: item.imageId ?? null,
       name: item.name,
+      category: item.category,
     });
   }
 
-  protected edit(item: FurnitureItem): void {
-    this.editRequested.emit(item);
+  /** Position des Möbelstücks unter den zu ersetzenden (0-basiert), sonst -1. */
+  protected markedIndex(item: FurnitureItem): number {
+    return this.store.markedForReplacement().findIndex((entry) => entry.id === item.id);
   }
+
+  /** Das Katalog-Möbel, das dieses markierte Möbelstück ersetzt (gleiche Position). */
+  protected pairedSelection(item: FurnitureItem): CatalogSelection | null {
+    const index = this.markedIndex(item);
+    return index >= 0 ? (this.store.catalogSelection()[index] ?? null) : null;
+  }
+
+  /** Das nächste markierte Möbelstück ohne Katalog-Möbel — für den Hinweis im Panel. */
+  protected readonly nextToChoose = computed(() => {
+    if (this.store.mode() !== 'furniture') return null;
+    const marked = this.store.markedForReplacement();
+    const index = this.store.catalogSelection().length;
+    return index < marked.length ? { index, item: marked[index] } : null;
+  });
+
+  /** Mehr Katalog-Möbel gewählt als markiert. */
+  protected readonly tooMany = computed(() => {
+    const marked = this.store.markedForReplacement().length;
+    if (this.store.mode() !== 'furniture' || marked === 0) return 0;
+    return Math.max(0, this.store.catalogSelection().length - marked);
+  });
+
+  /** Je markiertem Möbelstück genau ein Katalog-Möbel gewählt. */
+  protected selectionComplete(): boolean {
+    return this.store.catalogSelection().length === this.store.markedForReplacement().length;
+  }
+
+  /** × in der Liste: Markierung entfernen. Die übrigen rücken nach, ihre Zuordnung auch. */
+  protected remove(item: FurnitureItem): void {
+    this.store.removeFurniture(item.id);
+  }
+
+  // DEPRECATED (Markier-Dialog): öffnete den Dialog zum Bearbeiten.
+  // protected edit(item: FurnitureItem): void {
+  //   this.editRequested.emit(item);
+  // }
 }

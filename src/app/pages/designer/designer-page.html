@@ -58,7 +58,8 @@
       </p>
     </section>
 
-    <app-furniture-panel (editRequested)="editFurniture($event)" />
+    <!-- (editRequested) öffnete den DEPRECATED Markier-Dialog. -->
+    <app-furniture-panel />
   </aside>
 
   <section class="canvas-card">
@@ -174,13 +175,13 @@
                 [style.top.%]="b.y + item.offset.y"
                 [style.width.%]="b.width"
                 [style.height.%]="b.height"
-                [attr.aria-label]="(item.label || 'Möbelstück') + ' bearbeiten'"
+                [attr.aria-label]="markedNumber(item) + '. ' + (item.label || 'Möbelstück')"
                 (pointerdown)="$event.stopPropagation()"
-                (click)="$event.stopPropagation(); editFurniture(item)"
-                (keydown.enter)="editFurniture(item)"
+                (click)="$event.stopPropagation()"
               >
-                @if (item.label) {
-                  <span class="furniture-box-label">{{ item.label }}</span>
+                <!-- DEPRECATED: Klick öffnete den Markier-Dialog (editFurniture). -->
+                @if (markedNumber(item) > 0) {
+                  <span class="furniture-box-label">{{ markedNumber(item) }}. {{ item.label }}</span>
                 }
 
                 @if (item.segmentation === 'pending') {
@@ -442,6 +443,8 @@
   (confirmed)="onRoomStyleConfirmed($event)"
 />
 
+<!-- DEPRECATED (Markier-Dialog): Womit ersetzt wird, wählt man jetzt im Möbel-Panel.
+     Bei Bedarf wieder einbinden, siehe furniture-box-modal.ts.
 <app-furniture-box-modal
   [visible]="showFurnitureModal()"
   [initial]="editingDraft()"
@@ -449,3 +452,4 @@
   (confirmed)="onFurnitureConfirmed($event)"
   (deleted)="onFurnitureDeleted()"
 />
+-->

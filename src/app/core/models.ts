@@ -1,3 +1,4 @@
+import type { FurnitureCategory } from './furniture-catalog';
 import { PhotoMeta } from './photo-meta';
 
 export type DesignMode = 'redesign' | 'furniture';
@@ -95,6 +96,8 @@ export function isFurnitureMoved(item: FurnitureItem): boolean {
 export interface CatalogSelection {
   itemId: string;
   imageId: number | null;
+  /** Katalog-Kategorie (z. B. `Armchair`): womit ein markiertes Möbel ersetzt wird. */
+  category?: FurnitureCategory;
   /** Anzeigename, damit die Auswahl ohne erneuten Katalogzugriff darstellbar ist. */
   name: string;
 }

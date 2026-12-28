@@ -19,54 +19,29 @@
         <button
           type="button"
           class="chip"
-          [class.selected]="label() === item"
+          [class.selected]="!isOther() && label() === item"
           (click)="pick(item)"
         >
           {{ item }}
         </button>
       }
-    </div>
-
-    <span class="field-label">Womit möchtest du es ersetzen?</span>
-    <div class="replace-options">
-      <button
-        type="button"
-        class="replace-option"
-        [class.selected]="replaceMode() === 'same'"
-        (click)="setReplaceMode('same')"
-      >
-        <nz-icon
-          class="option-icon"
-          [nzType]="replaceMode() === 'same' ? 'check-circle' : 'plus-circle'"
-          nzTheme="outline"
-        />
-        {{ sameLabel() }}
-      </button>
-      <button
-        type="button"
-        class="replace-option"
-        [class.selected]="replaceMode() === 'custom'"
-        (click)="setReplaceMode('custom')"
-      >
-        <nz-icon
-          class="option-icon"
-          [nzType]="replaceMode() === 'custom' ? 'check-circle' : 'plus-circle'"
-          nzTheme="outline"
-        />
-        Mit etwas anderem ersetzen
+      <button type="button" class="chip" [class.selected]="isOther()" (click)="pickOther()">
+        Sonstiges
       </button>
     </div>
 
-    @if (replaceMode() === 'custom') {
-      <textarea
+    @if (isOther()) {
+      <label class="field-label" for="other-label">Was ist es?</label>
+      <input
         nz-input
-        id="replacement"
-        rows="3"
-        class="replacement-input"
-        placeholder="z. B. „helles Boucle-Sofa im skandinavischen Stil“"
-        [ngModel]="replacement()"
-        (ngModelChange)="replacement.set($event)"
-      ></textarea>
+        id="other-label"
+        class="other-input"
+        placeholder="z. B. Highboard, Kommode, Pflanze"
+        maxlength="60"
+        [ngModel]="otherText()"
+        (ngModelChange)="otherText.set($event)"
+        (keydown.enter)="confirm()"
+      />
     }
 
     <div class="modal-actions">

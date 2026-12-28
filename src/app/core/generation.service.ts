@@ -5,7 +5,9 @@ import { firstValueFrom } from 'rxjs';
 import { GENERATION_API_BASE_URL, GENERATION_MODE } from './api-config';
 import { nextId } from './designer-store';
 import { PhotoMeta } from './photo-meta';
+import type { FurnitureCategory } from './furniture-catalog';
 import {
+  CatalogSelection,
   DesignMode,
   FloorGridOverlay,
   FurnitureItem,
@@ -25,6 +27,12 @@ export interface GenerationRequest {
   roomImages: string[];
   /** Kameradaten je Foto, gleiche Reihenfolge wie `roomImages` (Brennweite für VGGT). */
   roomMeta?: (PhotoMeta | null)[];
+  /**
+   * Hauptfoto ist schon mit „Raum leeren“ geleert: Bei „Raum komplett neu
+   * gestalten“ radiert das Backend sonst die vorhandenen Möbel aus und lässt
+   * den Raum in derselben Generierung leeren.
+   */
+  roomAlreadyEmpty?: boolean;
   designMode?: DesignMode | 'cleanup' | null;
   cleanupContext?: DesignMode | null;
   /** Katalog-Bild-IDs aus generation-backend — mindestens eine. */
@@ -265,6 +273,7 @@ export class GenerationService {
     // Reihenfolge zählt: room1 ist die Ansicht, in die eingesetzt wird.
     rooms.forEach((room, i) => form.append('rooms', room, `room${i + 1}.png`));
     appendRoomMeta(form, request.roomMeta?.slice(0, rooms.length) ?? []);
+    if (request.roomAlreadyEmpty) form.append('room_already_empty', '1');
     const job = await firstValueFrom(this.http.post<JobResponse>(`${this.baseUrl}/generate`, form));
     return job.jobId;
   }
@@ -322,12 +331,44 @@ const STYLE_EN: Record<StyleType, string> = {
   Klassisch: 'classic',
 };
 
+/** Katalog-Kategorien, wie der englische Prompt sie nennt. */
+const CATEGORY_EN: Record<FurnitureCategory, string> = {
+  Armchair: 'armchair',
+  Coffeetable: 'coffee table',
+  Highboard: 'highboard',
+  Lowboards: 'lowboard',
+  Mediawall: 'media wall',
+  Ottoman: 'ottoman',
+  Shelves: 'shelf',
+  Sideboard: 'sideboard',
+  Sidetable: 'side table',
+  Sofa: 'sofa',
+};
+
+/** Namen aus dem Markier-Dialog auf Englisch; „Sonstiges“-Texte bleiben, wie getippt. */
+const LABEL_EN: Record<string, string> = {
+  Sofa: 'sofa',
+  Couchtisch: 'coffee table',
+  Fernseher: 'TV',
+  Sessel: 'armchair',
+  Lampe: 'lamp',
+  Teppich: 'rug',
+  Regal: 'shelf',
+  Bett: 'bed',
+  Schrank: 'wardrobe',
+  Esstisch: 'dining table',
+  Stuhl: 'chair',
+};
+
 /** Baut den Text-Prompt aus den Angaben im Designer. */
 export function buildGenerationPrompt(input: {
   mode: DesignMode | null;
   room: RoomType | null;
   style: StyleType | null;
+  /** Möbel-Modus: die zu ersetzenden Möbel in Markier-Reihenfolge. */
   furniture: FurnitureItem[];
+  /** Möbel-Modus: die im Panel gewählten Katalog-Möbel, gleiche Reihenfolge. */
+  selection?: CatalogSelection[];
 }): string {
   const parts: string[] = [];
   if (input.mode === 'redesign' && input.room && input.style) {
@@ -338,20 +379,35 @@ export function buildGenerationPrompt(input: {
   if (input.mode === 'furniture' && input.furniture.length > 0) {
     // Die Lage steht im Composite und in den `edits`; Richtungswörter wie
     // „weiter rechts“ bezögen sich auf ein Möbelstück, das FLUX nicht mehr sieht.
-    const swaps = input.furniture.map((item) => {
-      const target =
-        item.replaceMode === 'custom' && item.replacement.trim()
-          ? item.replacement.trim()
-          : `a new ${item.label}`;
+    // Womit ersetzt wird, bestimmt die Auswahl im Möbel-Panel: das n-te
+    // gewählte Katalog-Möbel ersetzt das n-te markierte.
+    const swaps = input.furniture.map((item, index) => {
+      const chosen = input.selection?.[index];
+      const target = chosen?.category
+        ? `the catalogue ${CATEGORY_EN[chosen.category]}`
+        : 'the catalogue piece';
+      const old = LABEL_EN[item.label] ?? item.label;
       return isFurnitureMoved(item)
-        ? `remove the ${item.label}; ${target} stands at the new spot the user chose`
-        : `replace the ${item.label} with ${target} in the same spot`;
+        ? `remove the ${old}; ${target} stands at the new spot the user chose`
+        : `replace the ${old} with ${target} in the same spot`;
     });
-    parts.push(
-      `In this room, ${swaps.join('; ')}. Keep everything else unchanged except for the explicitly requested room cleanup and furniture replacement. ` +
-        'Preserve all existing furniture and equipment not designated for replacement, while removing small loose clutter.',
-    );
-    parts.push('Keep every catalogue piece exactly where it is placed.');
+    // DEPRECATED: Der Tausch-Satz („remove the …; the catalogue … stands …“) stand
+    // im STYLE REQUEST des Backends und doppelte nur # REPLACED FURNITURE und
+    // # FIXED POSITIONS. Bei Bedarf wieder aktivieren.
+    // parts.push(`In this room, ${swaps.join('; ')}.`);
+    void swaps;
+    // Kein Prompt im Möbel-Modus: Das Backend beschreibt Positionen (# FIXED
+    // POSITIONS), Ausradiertes (# REPLACED FURNITURE) und Aufräumen (# ROOM
+    // CLEANUP) selbst; dieser Text hat das nur wiederholt und landete im
+    // # STYLE REQUEST. Mit leerem Prompt lässt das Backend den Abschnitt weg.
+    // Bei Bedarf wieder aktivieren:
+    // parts.push(
+    //   'Keep everything else unchanged except for the explicitly requested room cleanup and furniture replacement. ' +
+    //     'Preserve all existing furniture and equipment not designated for replacement, while removing small loose clutter.',
+    // );
+    // parts.push('Keep every catalogue piece exactly where it is placed.');
+    // parts.push('Photorealistic interior photograph, natural lighting.');
+    return '';
   } else {
     parts.push('Place the selected catalogue furniture naturally in the room.');
   }
@@ -362,10 +418,10 @@ export function buildGenerationPrompt(input: {
 /**
  * Jedes markierte Möbelstück des Hauptfotos wird eine Platzierung.
  *
- * Zuordnung zum Katalog: Ist genau ein Katalog-Möbel gewählt, ersetzt es alle
- * markierten Möbel. Sonst gilt die Reihenfolge — das erste markierte bekommt
- * das erste gewählte usw.; Markierungen ohne Gegenstück werden nicht gesendet
- * (`unpairedFurnitureCount` erkennt das vorher).
+ * Zuordnung zum Katalog: je markiertem Möbelstück genau ein Katalog-Möbel, in
+ * derselben Reihenfolge — das erste markierte bekommt das erste gewählte usw.
+ * Generieren ist erst möglich, wenn beide Zahlen gleich sind
+ * (`DesignerStore.canGenerate`, `unpairedFurnitureCount`).
  */
 export function buildFurnitureEdits(
   furniture: FurnitureItem[],
@@ -375,7 +431,7 @@ export function buildFurnitureEdits(
   if (imageIds.length === 0) return [];
   const n = (v: number) => Math.round(v * 10) / 1000; // % → 0–1, 4 Nachkommastellen
   return markedOnPhoto(furniture, mainPhotoId)
-    .slice(0, imageIds.length === 1 ? undefined : imageIds.length)
+    .slice(0, imageIds.length)
     .map((item, index) => {
       const b = item.mask?.bounds ?? item.box;
       const outline = item.mask?.polygons ?? [
@@ -387,7 +443,7 @@ export function buildFurnitureEdits(
         ],
       ];
       return {
-        image_id: imageIds.length === 1 ? imageIds[0] : imageIds[index],
+        image_id: imageIds[index],
         position: [n(b.x + item.offset.x + b.width / 2), n(b.y + item.offset.y + b.height)],
         remove: outline.map((polygon) => polygon.map((p): [number, number] => [n(p.x), n(p.y)])),
       };
@@ -400,7 +456,6 @@ export function unpairedFurnitureCount(
   mainPhotoId: string | null,
   catalogueCount: number,
 ): number {
-  if (catalogueCount <= 1) return 0;
   return Math.max(0, markedOnPhoto(furniture, mainPhotoId).length - catalogueCount);
 }
 

@@ -255,6 +255,12 @@
   border-radius: var(--rm-radius-sm);
   padding: 4px 8px;
   white-space: nowrap;
+
+  // Noch nicht je markiertem Möbelstück eines gewählt.
+  &.badge-warn {
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.15);
+  }
 }
 
 .panel-text {
@@ -469,6 +475,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    .missing {
+      color: #fbbf24;
+    }
   }
 
   .edit-icon {
@@ -484,5 +494,60 @@
     .edit-icon {
       opacity: 1;
     }
+  }
+}
+
+// Sagt Erstnutzern, dass jetzt ein Möbel aus der Liste zu wählen ist.
+.choose-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--rm-radius-sm);
+  border: 1px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  font-size: 13px;
+  line-height: 1.4;
+
+  strong {
+    color: inherit;
+  }
+}
+
+.choose-hint-icon {
+  margin-top: 2px;
+  animation: choose-hint-bounce 1.4s ease-in-out infinite;
+}
+
+@keyframes choose-hint-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choose-hint-icon { animation: none; }
+}
+
+// × in der Liste „Zu ersetzende Möbel“: Markierung entfernen.
+.remove-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--rm-text-tertiary);
+  cursor: pointer;
+  font-size: 12px;
+
+  &:hover {
+    color: #f87171;
+    background: rgba(248, 113, 113, 0.12);
   }
 }

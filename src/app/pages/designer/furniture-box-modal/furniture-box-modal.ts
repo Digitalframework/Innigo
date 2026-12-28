@@ -1,3 +1,14 @@
+/**
+ * @deprecated Markier-Dialog („Möbelstück markieren / bearbeiten“) — nicht mehr eingebunden.
+ *
+ * Womit ein markiertes Möbel ersetzt wird, wählt man jetzt im Möbel-Panel
+ * (je Markierung ein Katalog-Möbel, gleiche Reihenfolge). Der Name aus diesem
+ * Dialog stand nur noch im Prompt-Satz „remove the …“, der ebenfalls
+ * auskommentiert ist (generation.service.ts). Neue Rahmen heißen „Möbelstück“.
+ *
+ * Wieder einbinden: in designer-page.ts/.html die mit „DEPRECATED
+ * (Markier-Dialog)“ markierten Stellen einkommentieren.
+ */
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -41,53 +52,50 @@ export class FurnitureBoxModal {
   readonly deleted = output<void>();
 
   protected readonly commonItems = COMMON_FURNITURE;
+  /** Gewählter Chip; bei „Sonstiges“ leer, dann zählt `otherText`. */
   protected readonly label = signal('');
-  protected readonly replaceMode = signal<ReplaceMode>('same');
-  protected readonly replacement = signal('');
+  protected readonly isOther = signal(false);
+  /** Freitext für „Sonstiges“ — darf zum Speichern nicht leer sein. */
+  protected readonly otherText = signal('');
 
   protected get isEdit(): boolean {
     return this.initial() !== null;
   }
 
-  /** „ein anderes Bett“ bzw. neutral, solange nichts gewählt ist */
-  protected readonly sameLabel = computed(() => {
-    const label = this.label().trim();
-    return label ? `Durch ein anderes ${label} ersetzen` : 'Durch ein ähnliches Möbelstück ersetzen';
-  });
+  /** Der Name, unter dem das Möbelstück gespeichert wird. */
+  private readonly finalLabel = computed(() =>
+    (this.isOther() ? this.otherText() : this.label()).trim(),
+  );
 
-  protected readonly canConfirm = computed(() => {
-    if (!this.label().trim()) return false;
-    if (this.replaceMode() === 'custom') return !!this.replacement().trim();
-    return true;
-  });
+  protected readonly canConfirm = computed(() => !!this.finalLabel());
 
   constructor() {
     effect(() => {
       if (this.visible()) {
-        const initial = this.initial();
-        this.label.set(initial?.label ?? '');
-        this.replaceMode.set(initial?.replaceMode ?? 'same');
-        this.replacement.set(initial?.replacement ?? '');
+        const label = this.initial()?.label ?? '';
+        // Ein gespeicherter Name, der keiner der Chips ist, war „Sonstiges“.
+        const other = !!label && !COMMON_FURNITURE.includes(label);
+        this.isOther.set(other);
+        this.label.set(other ? '' : label);
+        this.otherText.set(other ? label : '');
       }
     });
   }
 
   pick(item: string): void {
+    this.isOther.set(false);
     this.label.set(item);
   }
 
-  setReplaceMode(mode: ReplaceMode): void {
-    this.replaceMode.set(mode);
+  pickOther(): void {
+    this.isOther.set(true);
+    this.label.set('');
   }
 
   confirm(): void {
     if (!this.canConfirm()) return;
-    const mode = this.replaceMode();
-    this.confirmed.emit({
-      label: this.label().trim(),
-      replaceMode: mode,
-      replacement: mode === 'custom' ? this.replacement().trim() : '',
-    });
+    // Womit ersetzt wird, bestimmt die Auswahl im Möbel-Panel, nicht dieser Dialog.
+    this.confirmed.emit({ label: this.finalLabel(), replaceMode: 'same', replacement: '' });
   }
 
   remove(): void {
