@@ -121,6 +121,7 @@ export interface RoomPhoto {
 export const MAX_ROOM_PHOTOS = 3;
 
 export interface GeneratedResult {
+  generatedImageId?: string | null;
   id: string;
   imageUrl: string;
 }

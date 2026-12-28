@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { GENERATION_API_BASE_URL, GENERATION_MODE } from './api-config';
+import { API_BASE_URL, GENERATION_API_BASE_URL, GENERATION_MODE } from './api-config';
 import { nextId } from './designer-store';
 import { PhotoMeta } from './photo-meta';
 import type { FurnitureCategory } from './furniture-catalog';
@@ -93,6 +93,7 @@ export class GenerationError extends Error {
 /** Antwort von `POST /api/generate` und `GET /api/jobs/{id}`. */
 interface JobResponse {
   jobId: string;
+  generatedImageId?: string;
   status: 'queued' | 'running' | 'charging' | 'done' | 'failed';
   tokensSpent?: number;
   balance?: number;
@@ -124,6 +125,7 @@ export class GenerationService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(GENERATION_API_BASE_URL);
   private readonly mode = inject(GENERATION_MODE);
+  private readonly imageApi = inject(API_BASE_URL);
 
   async generate(
     request: GenerationRequest,
@@ -278,6 +280,26 @@ export class GenerationService {
     return job.jobId;
   }
 
+  // Ältere Worker liefern nur das PNG. Dieselbe UUID wie im Worker verhindert
+  // einen zweiten Datenbankeintrag, falls die Bestätigung fehlt.
+  private async saveResult(jobId: string, image: Blob): Promise<string | null> {
+    const form = new FormData();
+    form.append('jobId', jobId.replace(
+      /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+      '$1-$2-$3-$4-$5',
+    ));
+    form.append('file', image, 'result.png');
+    try {
+      const saved = await firstValueFrom(
+        this.http.post<{ id: string }>(`${this.imageApi}/generated-images`, form),
+      );
+      return saved.id || null;
+    } catch {
+      // Das bereits bezahlte Bild bleibt auch bei einem Speicherfehler verfügbar.
+      return null;
+    }
+  }
+
   private async waitForJob(
     jobId: string,
     onStatus: (status: JobStatus) => void,
@@ -291,8 +313,13 @@ export class GenerationService {
         const image = await firstValueFrom(
           this.http.get(`${this.baseUrl}/jobs/${jobId}/image`, { responseType: 'blob' }),
         );
+        const generatedImageId = job.generatedImageId ?? await this.saveResult(jobId, image);
         return {
-          result: { id: nextId('result'), imageUrl: URL.createObjectURL(image) },
+          result: {
+            id: generatedImageId ?? nextId('result'),
+            generatedImageId,
+            imageUrl: URL.createObjectURL(image),
+          },
           balance: job.balance ?? null,
         };
       }

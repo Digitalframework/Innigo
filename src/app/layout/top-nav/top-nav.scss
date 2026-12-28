@@ -19,16 +19,10 @@
 }
 
 .brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--rm-radius-md);
-  background: var(--rm-bg-panel-raised);
-  border: 1px solid var(--rm-border);
-  color: var(--rm-accent);
-  font-size: 16px;
+  background: var(--rm-accent);
+  mask: url('/modio-symbol.svg') center / contain no-repeat;
 }
 
 .nav-links {
@@ -135,4 +129,12 @@
     opacity: 0.5;
     cursor: wait;
   }
+}
+
+@media (max-width: 930px) {
+  .top-nav { height: auto; flex-wrap: wrap; gap: 10px; padding: 12px; }
+  .nav-actions { margin-left: auto; gap: 6px; }
+  .token-pill { padding: 8px 10px; }
+  .nav-links { order: 3; max-width: 100%; overflow-x: auto; }
+  .nav-link { white-space: nowrap; padding: 7px clamp(4px, 2vw, 14px); font-size: 13px; }
 }

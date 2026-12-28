@@ -8,25 +8,25 @@ export const routes: Routes = [
     // Links aus E-Mails und der Auth-Guard weiter auf /login usw. zeigen können.
     path: '',
     loadComponent: () => import('./pages/landing/landing-page').then((m) => m.LandingPage),
-    title: 'Innigo — Dein Raum. Neu gedacht.',
+    title: 'Modio — Dein Raum. Neu gedacht.',
     children: [
       {
         path: 'login',
         loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
         data: { mode: 'login' },
-        title: 'Innigo — Anmelden',
+        title: 'Modio — Anmelden',
       },
       {
         path: 'registrieren',
         loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
         data: { mode: 'register' },
-        title: 'Innigo — Account erstellen',
+        title: 'Modio — Account erstellen',
       },
       {
         path: 'login/ott',
         loadComponent: () => import('./pages/auth/auth-page').then((m) => m.AuthPage),
         data: { mode: 'confirm' },
-        title: 'Innigo — E-Mail bestätigen',
+        title: 'Modio — E-Mail bestätigen',
       },
     ],
   },
@@ -38,19 +38,25 @@ export const routes: Routes = [
         path: 'designer',
         canActivate: [authGuard],
         loadComponent: () => import('./pages/designer/designer-page').then((m) => m.DesignerPage),
-        title: 'Innigo — Designer',
+        title: 'Modio — Designer',
       },
       {
         path: 'profil',
         canActivate: [authGuard],
         loadComponent: () => import('./pages/profile/profile-page').then((m) => m.ProfilePage),
-        title: 'Innigo — Profil',
+        title: 'Modio — Profil',
+      },
+      {
+        path: 'bilder',
+        canActivate: [authGuard],
+        loadComponent: () => import('./pages/images/images-page').then((m) => m.ImagesPage),
+        title: 'Modio — Bilder',
       },
       {
         path: 'guthaben',
         canActivate: [authGuard],
         loadComponent: () => import('./pages/billing/billing-page').then((m) => m.BillingPage),
-        title: 'Innigo — Guthaben & Tarife',
+        title: 'Modio — Guthaben & Tarife',
       },
       {
         // Rücksprung von PayPal; die URLs baut AuthAndSecurity (PaypalService).
@@ -59,7 +65,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/paypal-return/paypal-return-page').then((m) => m.PaypalReturnPage),
         data: { outcome: 'success' },
-        title: 'Innigo — Zahlung',
+        title: 'Modio — Zahlung',
       },
       {
         path: 'paypal/cancel',
@@ -67,7 +73,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/paypal-return/paypal-return-page').then((m) => m.PaypalReturnPage),
         data: { outcome: 'cancel' },
-        title: 'Innigo — Zahlung',
+        title: 'Modio — Zahlung',
       },
     ],
   },

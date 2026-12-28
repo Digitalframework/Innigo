@@ -1,0 +1,62 @@
+<section>
+  <h1>Bilder</h1>
+  <p>Deine generierten Bilder, zuletzt erstellte zuerst.</p>
+  @if (error()) {
+    <div role="alert">Bilder konnten nicht geladen werden.
+      <button (click)="load(page())">Erneut versuchen</button>
+    </div>
+  }
+  <div class="grid" [attr.aria-busy]="loading()">
+    @for (picture of pictures(); track picture.id) {
+      <button class="tile" [disabled]="!picture.url" (click)="choose(picture)">
+        @if (picture.url) {
+          <img [src]="picture.url" alt="" />
+        } @else if (picture.failed) {
+          <span>Bild nicht verfügbar</span>
+        } @else {
+          <nz-icon nzType="loading" />
+        }
+        <time [attr.datetime]="picture.createdAt">{{ picture.createdAt | date:'dd.MM.yyyy · HH:mm' }}</time>
+      </button>
+    }
+  </div>
+  @if (!pictures().length && !error()) {
+    <div class="empty">
+      @if (loading()) {
+        <span role="status">Bilder werden geladen …</span>
+      } @else if (page()) {
+        Keine weiteren Bilder.
+      } @else {
+        <nz-icon nzType="picture" />
+        <h2>Noch keine Bilder</h2>
+        <p>Deine Entwürfe werden hier automatisch gespeichert.</p>
+        <a class="primary" routerLink="/designer">Zum Designer <nz-icon nzType="arrow-right" /></a>
+      }
+    </div>
+  }
+  @if (page() || hasMore() || pictures().some(hasFailed)) {
+    <div class="actions">
+      @if (page()) { <button [disabled]="loading()" (click)="load(page()-1)">Neuere Bilder</button> }
+      @if (pictures().some(hasFailed)) { <button [disabled]="loading()" (click)="load(page())">Erneut laden</button> }
+      @if (hasMore()) { <button [disabled]="loading()" (click)="load(page()+1)">Ältere Bilder</button> }
+    </div>
+  }
+</section>
+<dialog #preview aria-label="Bildvorschau" (close)="selected.set(null)">
+  @if (selected(); as picture) {
+    <div class="heading">
+      {{ picture.createdAt | date:'dd.MM.yyyy · HH:mm' }}
+      <button aria-label="Schließen" (click)="preview.close()"><nz-icon nzType="close" /></button>
+    </div>
+    <img [src]="picture.url" alt="Generierter Raum" />
+    <div class="actions">
+      <button class="danger" [disabled]="busy() || loading()" (click)="remove(picture)">Löschen</button>
+      <a [href]="picture.url" [download]="'modio-' + picture.id + (picture.blob?.type === 'image/jpeg' ? '.jpg' : '.png')">
+        <nz-icon nzType="download" /> Herunterladen
+      </a>
+      <button class="primary" [disabled]="busy() || store.isGenerating() || store.isValidating()" (click)="openDesigner(picture)">
+        Im Designer öffnen <nz-icon nzType="arrow-right" />
+      </button>
+    </div>
+  }
+</dialog>

@@ -515,12 +515,21 @@ export class DesignerPage {
       revokeBlobUrls(this.store.results());
       this.store.results.set(outcome.results);
       if (outcome.balance !== null) this.userStore.tokens.set(outcome.balance);
-      if (outcome.failures.length > 0) {
+      const saved = outcome.results.filter((result) => result.generatedImageId).length;
+      if (outcome.results.some((result) => result.generatedImageId === null)) {
         this.message.warning(
-          `${outcome.results.length} von ${count} Bildern erstellt. ${outcome.failures[0]}`,
+          `${saved} von ${outcome.results.length} erstellten Bildern gespeichert. Bitte lade die Bilder jetzt herunter.`,
         );
-      } else {
+      } else if (outcome.failures.length > 0) {
+        this.message.warning(
+          `${outcome.results.length} von ${count} Bildern erstellt und gespeichert. ${outcome.failures[0]}`,
+        );
+      } else if (saved === 0) {
         this.message.success('Deine Bilder wurden erstellt!');
+      } else {
+        this.message.success(
+          saved === 1 ? 'Dein Bild wurde im Konto gespeichert.' : 'Deine Bilder wurden im Konto gespeichert.',
+        );
       }
     } catch (err) {
       this.message.error(
